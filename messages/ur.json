@@ -218,6 +218,10 @@
     "from": "{price} سے",
     "seePricing": "قیمتیں دیکھیں",
     "trades": {
+      "TAILOR": "درزی",
+      "UPS_REPAIR": "یو پی ایس مرمت",
+      "GEYSER_SERVICE": "گیزر سروس",
+      "INTERIOR_DESIGNER": "انٹیریئر ڈیزائنر",
       "PLUMBER": "پلمبر",
       "ELECTRICIAN": "الیکٹریشن",
       "AC_TECHNICIAN": "اے سی ٹیکنیشن",

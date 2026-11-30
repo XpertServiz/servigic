@@ -44,7 +44,6 @@ export default function ProfileScreen() {
   const { t, td, lang } = useI18n();
   const insets = useSafeAreaInsets();
   const { user, signOut } = useAuth();
-  const tradeOptions = useTradeOptions();
   const [projectsOn, setProjectsOn] = useState(false);
   useEffect(() => { api.getProProjects().then((r) => setProjectsOn(r.enabled)).catch(() => {}); }, []);
   const [displayName, setDisplayName] = useState("");
@@ -63,6 +62,7 @@ export default function ProfileScreen() {
   const [editing, setEditing] = useState(false);
   const [ocr, setOcr] = useState<IdOcr | null>(null);
   const { config } = useMarketConfig();
+  const tradeOptions = useTradeOptions(config?.country, config?.market?.cities?.[0], trades);
   // The country's own document names and payout methods (Iqama in Saudi Arabia, CNIC in Pakistan ...).
   const words = { id: countryWord(config, "id", lang, t("docs.type.ID")), police: countryWord(config, "police", lang, t("docs.type.POLICE")), payout: countryWord(config, "payout", lang, "") };
   const [status, setStatus] = useState<api.ProviderStatus | null>(null);
@@ -381,8 +381,6 @@ export default function ProfileScreen() {
           <Text style={styles.fieldLabel}>{t("account.trades")}</Text>
           <View style={[styles.wrapRow, { marginBottom: 16 }]}>
             {tradeOptions.map((trade) => {
-              // A trade that is switched off in this market can be kept if already chosen, but not newly added.
-              const off = config != null && !config.legacyOpen && config.trades[trade] === false && !trades.includes(trade);
               // At the cap, unselected trades are locked until one is removed.
               const full = !trades.includes(trade) && trades.length >= maxTrades;
               const pending = requestOf(trade)?.status === "PENDING";
@@ -390,9 +388,9 @@ export default function ProfileScreen() {
               return (
                 <Chip
                   key={trade}
-                  label={off ? `${base} · ${t("market.comingSoon")}` : pending ? `${base} · ${t("trades.pending")}` : base}
+                  label={pending ? `${base} · ${t("trades.pending")}` : base}
                   active={trades.includes(trade)}
-                  onPress={() => (off || full ? undefined : toggleTrade(trade))}
+                  onPress={() => (full ? undefined : toggleTrade(trade))}
                 />
               );
             })}
@@ -400,9 +398,6 @@ export default function ProfileScreen() {
           <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: -8, marginBottom: 14 }}>
             {t("trades.limit", { n: maxTrades })} {trades.length >= maxTrades ? t("trades.full") : ""}
           </Text>
-          {config != null && !config.legacyOpen && tradeOptions.some((x) => config.trades[x] === false) && (
-            <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: -8, marginBottom: 14 }}>{t("pro.tradesComingSoon")}</Text>
-          )}
 
           <Text style={styles.fieldLabel}>{t("profile.radiusSlider", { n: radiusValue })}</Text>
           <RangeSlider min={radiusMin} max={radiusMax} value={radiusValue} onChange={(v) => setRadiusKm(String(v))} />

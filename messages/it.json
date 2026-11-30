@@ -219,6 +219,10 @@
     "from": "Da {price}",
     "seePricing": "Vedi i prezzi",
     "trades": {
+      "TAILOR": "Sarto",
+      "UPS_REPAIR": "Riparazione UPS",
+      "GEYSER_SERVICE": "Servizio scaldabagno",
+      "INTERIOR_DESIGNER": "Arredatore d'interni",
       "PLUMBER": "Idraulico",
       "ELECTRICIAN": "Elettricista",
       "AC_TECHNICIAN": "Tecnico condizionatori",

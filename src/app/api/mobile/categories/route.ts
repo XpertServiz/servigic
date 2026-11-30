@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/requireRole";
+import { visibleTradesIn } from "@/lib/visibleTrades";
 import { acceptsJobs, getMarkets, resolveMarket, tradeEnabled } from "@/lib/marketConfig";
 
 export async function GET() {
@@ -21,9 +22,11 @@ export async function GET() {
   const market = resolveMarket(markets, user?.city, geo);
   const legacyOpen = markets.length === 0;
   const accepting = legacyOpen || acceptsJobs(market);
+  const visible = market ? null : visibleTradesIn(markets, geo);
 
   return NextResponse.json({
-    categories: categories.map((c) => ({ ...c, available: legacyOpen || (accepting && tradeEnabled(market, c.trade)) })),
+    // Unticked trades are left out altogether (no "coming soon" tiles).
+    categories: categories.filter((c) => legacyOpen || (market ? tradeEnabled(market, c.trade) : visible?.has(c.trade) ?? true)).map((c) => ({ ...c, available: legacyOpen || (accepting && tradeEnabled(market, c.trade)) })),
     acceptingJobs: accepting,
     market: market ? { id: market.id, name: market.name, status: market.status } : null,
   });

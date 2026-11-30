@@ -4,16 +4,22 @@ import { detectMarket } from "@/lib/geoDetect";
 import { getLiveCities, centerOfCity } from "@/lib/liveCities";
 import { LegalDisclaimer } from "@/components/ui/LegalDisclaimer";
 import { PostJobForm } from "./PostJobForm";
+import { auth } from "@/lib/auth";
+import { onlyVisible, visibleTrades, visibleTradesForRequest } from "@/lib/visibleTrades";
 
 export default async function PostJobPage() {
-  const [categories, flags, market] = await Promise.all([
+  const [allCategories, flags, market, session] = await Promise.all([
     prisma.serviceCategory.findMany({
       orderBy: { name: "asc" },
       include: { subServices: { where: { active: true } } },
     }),
     getFeatureFlags(),
     detectMarket(),
+    auth(),
   ]);
+  // Only the trades switched on for the customer's own city (or, without one, the visitor's country).
+  const me = session ? await prisma.user.findUnique({ where: { id: session.user.id }, select: { city: true } }) : null;
+  const categories = onlyVisible(allCategories, me?.city ? await visibleTrades(null, me.city) : await visibleTradesForRequest());
   const cities = await getLiveCities(market.country);
 
   return (

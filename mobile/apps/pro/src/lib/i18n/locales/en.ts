@@ -962,6 +962,10 @@ export const en = {
   "proj.home": "Big Projects",
   "home.click": "Click",
   "auth.construction": "Construction",
+  "trade.UPS_REPAIR": "UPS Repair",
+  "trade.GEYSER_SERVICE": "Geyser Services",
+  "trade.INTERIOR_DESIGNER": "Interior Designer",
+  "trade.TAILOR": "Tailor",
 } as const;
 
 export type TKey = keyof typeof en;

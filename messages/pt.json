@@ -219,6 +219,10 @@
     "from": "A partir de {price}",
     "seePricing": "Ver preços",
     "trades": {
+      "TAILOR": "Alfaiate",
+      "UPS_REPAIR": "Reparo de nobreak",
+      "GEYSER_SERVICE": "Serviço de aquecedor",
+      "INTERIOR_DESIGNER": "Designer de interiores",
       "PLUMBER": "Encanador",
       "ELECTRICIAN": "Eletricista",
       "AC_TECHNICIAN": "Técnico de ar-condicionado",

@@ -73,6 +73,10 @@ enum Trade {
   GLASS_REPAIR
   WELDING
   UPHOLSTERY
+  UPS_REPAIR
+  GEYSER_SERVICE
+  INTERIOR_DESIGNER
+  TAILOR
   CUSTOM_1 // Categories an admin creates by typing a name and an emoji (Admin > Categories); each uses one slot
   CUSTOM_2
   CUSTOM_3

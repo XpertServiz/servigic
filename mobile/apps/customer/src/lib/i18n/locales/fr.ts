@@ -803,4 +803,8 @@ export const fr: Partial<Record<TKey, string>> = {
   "proj.home": "Grands projets",
   "home.click": "Voir",
   "auth.construction": "Construction",
+  "trade.UPS_REPAIR": "Réparation d'onduleur",
+  "trade.GEYSER_SERVICE": "Chauffe-eau",
+  "trade.INTERIOR_DESIGNER": "Architecte d'intérieur",
+  "trade.TAILOR": "Tailleur",
 };

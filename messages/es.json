@@ -219,6 +219,10 @@
     "from": "Desde {price}",
     "seePricing": "Ver precios",
     "trades": {
+      "TAILOR": "Sastre",
+      "UPS_REPAIR": "Reparación de SAI",
+      "GEYSER_SERVICE": "Calentadores",
+      "INTERIOR_DESIGNER": "Diseñador de interiores",
       "PLUMBER": "Fontanero",
       "ELECTRICIAN": "Electricista",
       "AC_TECHNICIAN": "Técnico de aire acondicionado",

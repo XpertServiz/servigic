@@ -18,7 +18,9 @@ const VERIFICATION_LABELS: Record<number, string> = {
   3: "10+ completed jobs at 4.5★+ — lowest commission tier",
 };
 
-export function ProviderProfileForm({ initial, idLabel = "ID document", country = "PK" }: { initial: ProviderProfile | null; idLabel?: string; country?: string }) {
+export function ProviderProfileForm({ initial, idLabel = "ID document", country = "PK", allowedTrades = null }: { initial: ProviderProfile | null; idLabel?: string; country?: string; allowedTrades?: string[] | null }) {
+  // Only the trades switched on for the pro's area; ones he already has stay listed so he can remove them.
+  const tradeChoices = TRADES.filter((t) => !allowedTrades || allowedTrades.includes(t) || (initial?.trades as string[] | undefined)?.includes(t));
   const router = useRouter();
   const [form, setForm] = useState({
     displayName: initial?.displayName ?? "",
@@ -98,7 +100,7 @@ export function ProviderProfileForm({ initial, idLabel = "ID document", country 
       <div>
         <label className="mb-2 block text-sm font-semibold text-text-muted">Trades</label>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {TRADES.map((t) => (
+          {tradeChoices.map((t) => (
             <button
               type="button"
               key={t}

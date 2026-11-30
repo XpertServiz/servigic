@@ -218,6 +218,10 @@
     "from": "{price} ve üzeri",
     "seePricing": "Fiyatları gör",
     "trades": {
+      "TAILOR": "Tailor",
+      "UPS_REPAIR": "UPS Repair",
+      "GEYSER_SERVICE": "Geyser Services",
+      "INTERIOR_DESIGNER": "Interior Designer",
       "PLUMBER": "Tesisatçı",
       "ELECTRICIAN": "Elektrikçi",
       "AC_TECHNICIAN": "Klima Teknisyeni",

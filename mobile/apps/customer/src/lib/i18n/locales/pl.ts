@@ -635,4 +635,8 @@ export const pl: Partial<Record<TKey, string>> = {
   "proj.home": "Duże projekty",
   "home.click": "Wybierz",
   "auth.construction": "Budowa",
+  "trade.UPS_REPAIR": "Naprawa UPS",
+  "trade.GEYSER_SERVICE": "Serwis bojlerów",
+  "trade.INTERIOR_DESIGNER": "Projektant wnętrz",
+  "trade.TAILOR": "Krawiec",
 };

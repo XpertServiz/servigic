@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/requireRole";
 import { findJobsForProvider } from "@/lib/dispatch";
-import { getMarkets, marketForPoint, acceptsJobs, tradeEnabled } from "@/lib/marketConfig";
+import { getMarkets, marketForCity, marketForPoint, acceptsJobs, tradeEnabled } from "@/lib/marketConfig";
 import { loadAreas, matchAreaByPoint, matchAreaByText } from "@/lib/areas";
 
 export async function GET() {
@@ -21,7 +21,8 @@ export async function GET() {
     const [markets, user] = await Promise.all([getMarkets(), prisma.user.findUnique({ where: { id: profile.userId }, select: { city: true } })]);
     if (markets.length > 0) {
       const pin = profile.baseLat != null && profile.baseLng != null ? { lat: profile.baseLat, lng: profile.baseLng } : null;
-      const zone = pin ? marketForPoint(markets, pin, user?.city) : null;
+      // A drawn fence limits where JOBS are, not where a pro lives: a home pin outside it still counts for the city's zone.
+      const zone = pin ? marketForPoint(markets, pin, user?.city) ?? marketForCity(markets, user?.city) : null;
       const live = Boolean(zone && acceptsJobs(zone) && profile.trades.some((t) => tradeEnabled(zone, t)));
       if (!live && (pin || user?.city)) {
         const areas = await loadAreas();

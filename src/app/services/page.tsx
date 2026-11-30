@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { AutoVideo } from "@/components/media/AutoVideo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { getDemoVideos } from "@/lib/siteVideos";
+import { onlyVisible, visibleTradesForRequest } from "@/lib/visibleTrades";
 import { SERVICE_CATALOG, TRADE_ICONS } from "@/lib/catalog";
 import { getCitySlugs } from "@/lib/liveCities";
 import { breadcrumbJsonLd, pageMetadata, absoluteUrl, SITE_NAME } from "@/lib/seo";
@@ -38,7 +39,7 @@ async function getCategories() {
 }
 
 export default async function ServicesIndexPage() {
-  const [t, ts, tc, tn, locale, videos, categories, money, CITY_SLUGS, prelaunch] = await Promise.all([
+  const [t, ts, tc, tn, locale, videos, allCategories, money, CITY_SLUGS, prelaunch, visible] = await Promise.all([
     getTranslations("servicesPage"),
     getTranslations("services.trades"),
     getTranslations("cities"),
@@ -49,7 +50,9 @@ export default async function ServicesIndexPage() {
     getMoney(),
     getCitySlugs(),
     getPrelaunchPublic(),
+    visibleTradesForRequest(),
   ]);
+  const categories = onlyVisible(allCategories, visible);
   const why = t.raw("whyItems") as string[];
   const name = (c: { trade: string; name: string }) => (ts.has(c.trade) ? ts(c.trade) : c.name);
 

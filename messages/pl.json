@@ -219,6 +219,10 @@
     "from": "Od {price}",
     "seePricing": "Zobacz ceny",
     "trades": {
+      "TAILOR": "Krawiec",
+      "UPS_REPAIR": "Naprawa UPS",
+      "GEYSER_SERVICE": "Serwis bojlerów",
+      "INTERIOR_DESIGNER": "Projektant wnętrz",
       "PLUMBER": "Hydraulik",
       "ELECTRICIAN": "Elektryk",
       "AC_TECHNICIAN": "Technik klimatyzacji",

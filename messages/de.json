@@ -219,6 +219,10 @@
     "from": "Ab {price}",
     "seePricing": "Preise ansehen",
     "trades": {
+      "TAILOR": "Schneider",
+      "UPS_REPAIR": "USV-Reparatur",
+      "GEYSER_SERVICE": "Boiler-Service",
+      "INTERIOR_DESIGNER": "Innenarchitekt",
       "PLUMBER": "Klempner",
       "ELECTRICIAN": "Elektriker",
       "AC_TECHNICIAN": "Klimatechniker",

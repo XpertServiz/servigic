@@ -34,6 +34,7 @@ import { SectionHead } from "@/components/ui/SectionHead";
 import { AutoVideo } from "@/components/media/AutoVideo";
 import { Reveal } from "@/components/ui/Reveal";
 import { getDemoVideos } from "@/lib/siteVideos";
+import { onlyVisible, visibleTradesForRequest } from "@/lib/visibleTrades";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +67,7 @@ const PLAN_TEASER_TRADES = [
 ];
 
 export default async function LandingPage() {
-  const [whatsappNumber, categories, market, paymentMode, tDesc, tFaq, tSim, videos, tCust, tPro] = await Promise.all([
+  const [whatsappNumber, allCategories, market, paymentMode, tDesc, tFaq, tSim, videos, tCust, tPro] = await Promise.all([
     getWhatsappNumber(),
     getCategoryList(),
     detectMarket(),
@@ -78,6 +79,7 @@ export default async function LandingPage() {
     getTranslations("servicesPage"),
     getTranslations("pro"),
   ]);
+  const categories = onlyVisible(allCategories, await visibleTradesForRequest());
   const planCategories = categories.filter((c) => PLAN_TEASER_TRADES.some((t) => t.trade === c.trade));
   const liveCities = await getLiveCities(market.country);
   // The price widget lists only the visitor's own country's cities.

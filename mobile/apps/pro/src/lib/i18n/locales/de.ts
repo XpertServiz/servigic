@@ -803,4 +803,8 @@ export const de: Partial<Record<TKey, string>> = {
   "proj.home": "Große Projekte",
   "home.click": "Klick",
   "auth.construction": "Bau",
+  "trade.UPS_REPAIR": "USV-Reparatur",
+  "trade.GEYSER_SERVICE": "Boiler-Service",
+  "trade.INTERIOR_DESIGNER": "Innenarchitekt",
+  "trade.TAILOR": "Schneider",
 };

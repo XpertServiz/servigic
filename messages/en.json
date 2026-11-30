@@ -260,6 +260,10 @@
     "from": "From {price}",
     "seePricing": "See pricing",
     "trades": {
+      "TAILOR": "Tailor",
+      "UPS_REPAIR": "UPS Repair",
+      "GEYSER_SERVICE": "Geyser Services",
+      "INTERIOR_DESIGNER": "Interior Designer",
       "PLUMBER": "Plumber",
       "ELECTRICIAN": "Electrician",
       "AC_TECHNICIAN": "AC Technician",

@@ -854,4 +854,8 @@ export const ur: Partial<Record<TKey, string>> = {
   "proj.home": "بڑے پراجیکٹس",
   "home.click": "کلک",
   "auth.construction": "تعمیرات",
+  "trade.UPS_REPAIR": "یو پی ایس مرمت",
+  "trade.GEYSER_SERVICE": "گیزر سروس",
+  "trade.INTERIOR_DESIGNER": "انٹیریئر ڈیزائنر",
+  "trade.TAILOR": "درزی",
 };

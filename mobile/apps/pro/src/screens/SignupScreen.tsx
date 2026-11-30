@@ -50,7 +50,7 @@ export default function SignupScreen({ navigation }: Props) {
   const [cnicBackUri, setCnicBackUri] = useState<string | null>(null);
   const [selfieOpen, setSelfieOpen] = useState(false);
   const [trades, setTrades] = useState<string[]>([]);
-  const tradeOptions = useTradeOptions();
+  const tradeOptions = useTradeOptions(phone.country, phone.country === "PK" ? "Karachi" : undefined);
   const toggleTrade = (x: string) => setTrades((cur) => (cur.includes(x) ? cur.filter((y) => y !== x) : cur.length >= MAX_SIGNUP_TRADES ? cur : [...cur, x]));
   const docName = t(`signup.doc.${idDocKind(phone.country)}` as "signup.doc.id");
 

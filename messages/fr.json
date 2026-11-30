@@ -219,6 +219,10 @@
     "from": "À partir de {price}",
     "seePricing": "Voir les tarifs",
     "trades": {
+      "TAILOR": "Tailleur",
+      "UPS_REPAIR": "Réparation d'onduleur",
+      "GEYSER_SERVICE": "Chauffe-eau",
+      "INTERIOR_DESIGNER": "Architecte d'intérieur",
       "PLUMBER": "Plombier",
       "ELECTRICIAN": "Électricien",
       "AC_TECHNICIAN": "Technicien climatisation",

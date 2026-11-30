@@ -637,4 +637,8 @@ export const hi: Partial<Record<TKey, string>> = {
   "proj.home": "बड़े प्रोजेक्ट",
   "home.click": "क्लिक",
   "auth.construction": "निर्माण",
+  "trade.UPS_REPAIR": "UPS रिपेयर",
+  "trade.GEYSER_SERVICE": "गीज़र सेवा",
+  "trade.INTERIOR_DESIGNER": "इंटीरियर डिज़ाइनर",
+  "trade.TAILOR": "दर्ज़ी",
 };

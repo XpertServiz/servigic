@@ -32,8 +32,16 @@ function SignupInner({ ctx }: { ctx: AuthContext }) {
   const [trades, setTrades] = useState<string[]>([]);
   const [tradeOptions, setTradeOptions] = useState<{ trade: string; name: string; icon: string }[]>([]);
   useEffect(() => {
-    fetch("/api/mobile/trades").then((r) => r.json()).then((d) => setTradeOptions(d.trades ?? [])).catch(() => {});
-  }, []);
+    // Only the trades switched on in the chosen country; a pick that is no longer offered is dropped.
+    fetch(`/api/mobile/trades?country=${country}`)
+      .then((r) => r.json())
+      .then((d) => {
+        const list: { trade: string; name: string; icon: string }[] = d.trades ?? [];
+        setTradeOptions(list);
+        setTrades((cur) => cur.filter((x) => list.some((o) => o.trade === x)));
+      })
+      .catch(() => {});
+  }, [country]);
   const toggleTrade = (x: string) => setTrades((cur) => (cur.includes(x) ? cur.filter((y) => y !== x) : cur.length >= 3 ? cur : [...cur, x]));
   // The e-signed acceptance of the Customer Terms / Pro Agreement for the chosen country; no account without it.
   const [terms, setTerms] = useState<TermsAcceptance | null>(null);

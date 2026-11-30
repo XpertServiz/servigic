@@ -65,8 +65,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 /** Names and icons of every category, public (also before sign-in). */
-export function getPublicTrades() {
-  return request<{ trades: { trade: string; name: string; icon: string }[] }>("/api/mobile/trades");
+export function getPublicTrades(country?: string, city?: string) {
+  const q = country ? `?country=${encodeURIComponent(country)}${city ? `&city=${encodeURIComponent(city)}` : ""}` : "";
+  return request<{ trades: { trade: string; name: string; icon: string }[] }>(`/api/mobile/trades${q}`);
 }
 
 // ─── Language ───

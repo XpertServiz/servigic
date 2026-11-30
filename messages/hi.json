@@ -219,6 +219,10 @@
     "from": "{price} से",
     "seePricing": "कीमतें देखें",
     "trades": {
+      "TAILOR": "दर्ज़ी",
+      "UPS_REPAIR": "UPS रिपेयर",
+      "GEYSER_SERVICE": "गीज़र सेवा",
+      "INTERIOR_DESIGNER": "इंटीरियर डिज़ाइनर",
       "PLUMBER": "प्लंबर",
       "ELECTRICIAN": "इलेक्ट्रीशियन",
       "AC_TECHNICIAN": "एसी टेक्नीशियन",

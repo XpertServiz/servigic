@@ -67,7 +67,7 @@ export default function LoginScreen({ navigation }: Props) {
           <Text style={styles.brand}>SERVIGIC</Text>
           <Text style={styles.title}>{t("auth.welcomeBack")}</Text>
           <Text style={styles.subtitle}>{t("auth.customerTagline")}</Text>
-          <AuthTradeRow />
+          <AuthTradeRow country={phone.country} />
 
           <PhoneField phone={phone} />
           <Field label={t("auth.password")} secureTextEntry value={password} onChangeText={setPassword} placeholder="••••••••" />

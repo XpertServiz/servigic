@@ -219,6 +219,10 @@
     "from": "Vanaf {price}",
     "seePricing": "Bekijk prijzen",
     "trades": {
+      "TAILOR": "Kleermaker",
+      "UPS_REPAIR": "UPS-reparatie",
+      "GEYSER_SERVICE": "Boilerservice",
+      "INTERIOR_DESIGNER": "Interieurontwerper",
       "PLUMBER": "Loodgieter",
       "ELECTRICIAN": "Elektricien",
       "AC_TECHNICIAN": "Airco-monteur",

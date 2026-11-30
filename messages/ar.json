@@ -219,6 +219,10 @@
     "from": "ابتداءً من {price}",
     "seePricing": "عرض الأسعار",
     "trades": {
+      "TAILOR": "خياط",
+      "UPS_REPAIR": "إصلاح UPS",
+      "GEYSER_SERVICE": "خدمات السخان",
+      "INTERIOR_DESIGNER": "مصمم داخلي",
       "PLUMBER": "سبّاك",
       "ELECTRICIAN": "كهربائي",
       "AC_TECHNICIAN": "فني تكييف",
