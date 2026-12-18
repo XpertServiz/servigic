@@ -8,6 +8,8 @@ export const upsertBidSchema = z.object({
   // Informational only — never processed as payment, never part of any
   // commission/payout calculation. See servigic-parts-payment-copy-changes-v1.1 §1.
   estimatedPartsNote: z.string().trim().max(300).optional(),
+  // Charged only if the customer refuses a higher price at the home; 0 = free visit. The range is checked per market.
+  visitChargePKR: z.number().int().min(0).max(1000000).optional(),
 });
 
 export const DECLINE_REASONS = ["Too expensive", "ETA too long", "Low rating", "Other"] as const;

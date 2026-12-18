@@ -41,6 +41,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     afterCurrentJob: bid.afterCurrentJob,
     message: bid.message,
     estimatedPartsNote: bid.estimatedPartsNote,
+    // Charged only if the customer refuses a higher price at the home; waived if he accepts. 0 = free visit.
+    visitChargePKR: bid.visitChargePKR,
     status: bid.status,
     counterPricePKR: bid.counterPricePKR,
     ratingAvg: bid.provider.ratingAvg,

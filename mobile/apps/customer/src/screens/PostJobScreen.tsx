@@ -1,6 +1,7 @@
 // Post a Job (D3C-PostJob). No ads on this screen — it is a form where an
 // interruption costs the user their input.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import MapView, { Marker } from "react-native-maps";
 import { View, Text, ScrollView, StyleSheet, Pressable, Image, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
@@ -17,7 +18,8 @@ import { WaitlistCard } from "../components/MarketNotice";
 import { OfferField } from "../components/OfferField";
 import { loadMarketConfig } from "../lib/market";
 import { playVoiceAlert } from "../lib/voiceAlerts";
-import { colors } from "../lib/theme";
+import { colors, mapProvider, mapStyle } from "../lib/theme";
+import { AddressSearch } from "../components/AddressSearch";
 import { useI18n } from "../lib/i18n";
 import { tradeLabel } from "../lib/status";
 import { areaExample } from "../lib/areaExamples";
@@ -68,6 +70,13 @@ export default function PostJobScreen({ navigation, route }: Props) {
   // Service-zone geofence: once the customer's pin is known (GPS), it must be inside an active zone.
   const [pinSet, setPinSet] = useState(false);
   const [pinOutside, setPinOutside] = useState(false);
+  const [country, setCountry] = useState<string | null>(null);
+  const mapRef = useRef<MapView | null>(null);
+  // Move the small map to the pin when it is set from the search, GPS or the city (not when the customer drags it).
+  const moveMap = (lat: number, lng: number) => mapRef.current?.animateToRegion({ latitude: lat, longitude: lng, latitudeDelta: 0.012, longitudeDelta: 0.012 }, 400);
+  useEffect(() => {
+    loadMarketConfig(userCity).then((cfg) => setCountry(cfg?.country ?? null));
+  }, [userCity]);
 
   useEffect(() => {
     if (!pinSet) return;
@@ -86,10 +95,12 @@ export default function PostJobScreen({ navigation, route }: Props) {
       try {
         const perm = await Location.getForegroundPermissionsAsync();
         if (perm.status !== "granted") return;
-        const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({}));
+        // A recent fix only (an old one can be far from where the customer is now).
+        const pos = (await Location.getLastKnownPositionAsync({ maxAge: 2 * 60 * 1000, requiredAccuracy: 200 })) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
         if (pos) {
           setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
           setPinSet(true);
+          moveMap(pos.coords.latitude, pos.coords.longitude);
         }
       } catch {
         // keep the default pin
@@ -104,7 +115,13 @@ export default function PostJobScreen({ navigation, route }: Props) {
         const city = typeof user.city === "string" ? user.city : null;
         setUserCity(city);
         // Until GPS gives the real spot, start the pin in the customer's own city (not Karachi for someone in Saudi Arabia).
-        defaultCenter(city).then((c) => setCoords((cur) => (cur.lat === 24.8607 && cur.lng === 67.0011 ? c : cur)));
+        defaultCenter(city).then((c) =>
+          setCoords((cur) => {
+            if (cur.lat !== 24.8607 || cur.lng !== 67.0011) return cur;
+            moveMap(c.lat, c.lng);
+            return c;
+          }),
+        );
       })
       .catch(() => {});
     api
@@ -125,10 +142,11 @@ export default function PostJobScreen({ navigation, route }: Props) {
     if (status !== "granted") return;
     setLocating(true);
     try {
-      const pos = await Location.getCurrentPositionAsync({});
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const { latitude, longitude } = pos.coords;
       setCoords({ lat: latitude, lng: longitude });
       setPinSet(true);
+      moveMap(latitude, longitude);
       try {
         const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
         if (place) {
@@ -260,7 +278,8 @@ export default function PostJobScreen({ navigation, route }: Props) {
       } else if (e instanceof api.ApiError && e.code === "OPEN_JOB_LIMIT") {
         Alert.alert(t("request.limitTitle"), t("request.limitBody", { max: Number(e.data.max ?? 5) }));
       } else if (e instanceof api.ApiError && e.code === "MARKET_NOT_AVAILABLE") {
-        setAcceptingJobs(false);
+        // The pin is outside the service area: say so next to the map, the customer can move it.
+        setPinOutside(true);
       } else if (e instanceof api.ApiError && e.code === "CATEGORY_NOT_AVAILABLE") {
         setError(t("market.categoryUnavailable"));
       } else {
@@ -283,7 +302,7 @@ export default function PostJobScreen({ navigation, route }: Props) {
     if (selectedTrade === "TOWING" && !urgencyChosen.current) setUrgency("EMERGENCY");
   }, [selectedTrade]);
 
-  if (!acceptingJobs || pinOutside) {
+  if (!acceptingJobs) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, padding: 18, paddingTop: insets.top + 16, gap: 14 }}>
         <Pressable onPress={() => navigation.goBack()} accessibilityLabel={t("common.back")}>
@@ -370,6 +389,44 @@ export default function PostJobScreen({ navigation, route }: Props) {
         </View>
         {urgency === "SCHEDULED" && <SchedulePicker value={schedule} onChange={setSchedule} />}
 
+        <AddressSearch
+          country={country}
+          near={coords}
+          onPick={(pl) => {
+            setCoords({ lat: pl.lat, lng: pl.lng });
+            setPinSet(true);
+            moveMap(pl.lat, pl.lng);
+            if (pl.address) setExactAddress(pl.address);
+            if (pl.area && !areaLabel) setAreaLabel(pl.area);
+          }}
+        />
+        <View style={[styles.mapBox, pinOutside && { borderColor: colors.dangerSoft }]}>
+          <MapView
+            ref={mapRef}
+            style={{ flex: 1 }}
+            provider={mapProvider}
+            customMapStyle={mapStyle}
+            initialRegion={{ latitude: coords.lat, longitude: coords.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }}
+            toolbarEnabled={false}
+            onPress={(e) => {
+              setCoords({ lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude });
+              setPinSet(true);
+            }}
+          >
+            {pinSet && (
+              <Marker
+                coordinate={{ latitude: coords.lat, longitude: coords.lng }}
+                draggable
+                pinColor={colors.accent}
+                onDragEnd={(e) => setCoords({ lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude })}
+              />
+            )}
+          </MapView>
+        </View>
+        <Text style={[styles.mapHint, (pinOutside || !pinSet) && { color: pinOutside ? colors.dangerSoft : colors.accent, fontWeight: "700" }]}>
+          {pinOutside ? t("post.pinOutside") : !pinSet ? t("post.pinNeeded") : t("post.mapHint")}
+        </Text>
+
         <Field label={t("post.area")} placeholder={areaExample(userCity, lang) ? t("post.areaPlaceholder", { area: areaExample(userCity, lang) ?? "" }) : t("post.areaPlaceholderPlain")} value={areaLabel} onChangeText={setAreaLabel} />
         <Field label={`${t("post.exactAddress")} 🔒`} value={exactAddress} onChangeText={setExactAddress} />
         <Pressable onPress={useMyLocation} disabled={locating} style={{ marginBottom: 18 }}>
@@ -384,7 +441,7 @@ export default function PostJobScreen({ navigation, route }: Props) {
         <GradientButton
           title={submitting ? t("post.posting") : t("post.submit")}
           onPress={() => submit(false)}
-          disabled={submitting || uploading !== null || !title || !description || !areaLabel || !exactAddress || !categoryId || (urgency === "SCHEDULED" && !schedule)}
+          disabled={submitting || uploading !== null || !title || !description || !areaLabel || !exactAddress || !categoryId || !pinSet || pinOutside || (urgency === "SCHEDULED" && !schedule)}
         />
       </View>
     </KeyboardAvoidingView>
@@ -402,6 +459,8 @@ const styles = StyleSheet.create({
   quota: { borderWidth: 1, borderColor: colors.borderSoft, borderRadius: 12, padding: 10, marginBottom: 14, backgroundColor: colors.bgElevated },
   remove: { position: "absolute", top: -6, right: -6, backgroundColor: colors.bg, color: colors.dangerSoft, borderRadius: 10, overflow: "hidden", paddingHorizontal: 5, fontWeight: "900" },
   mediaHint: { color: colors.textMuted, fontSize: 10, marginTop: 2, textAlign: "center" },
+  mapBox: { height: 190, borderRadius: 14, overflow: "hidden", borderWidth: 1, borderColor: colors.accentBorder, marginBottom: 6 },
+  mapHint: { color: colors.textMuted, fontSize: 11.5, marginBottom: 16 },
   mediaNote: { color: colors.textFainter, fontSize: 11, lineHeight: 15, marginTop: -10, marginBottom: 16 },
   photoAdd: { width: 76, height: 76, borderRadius: 14, borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(245,166,35,0.35)", alignItems: "center", justifyContent: "center" },
 });

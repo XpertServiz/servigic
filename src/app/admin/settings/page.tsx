@@ -45,6 +45,8 @@ export default async function AdminSettingsPage() {
           announcementBody: settings?.announcementBody ?? "",
           announcementAudience: (settings?.announcementAudience ?? "ALL") as "ALL" | "CUSTOMER" | "PROVIDER",
           minAndroidVersionCode: settings?.minAndroidVersionCode ?? 0,
+          minVersionCustomer: settings?.minVersionCustomer ?? 0,
+          minVersionPro: settings?.minVersionPro ?? 0,
           faceVerifyMode: settings?.faceVerifyMode ?? "all",
           faceMatchMinPct: settings?.faceMatchMinPct ?? 50,
           cancelFeeOnWayPct: settings?.cancelFeeOnWayPct ?? 10,

@@ -37,6 +37,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: `Cannot move from ${booking.status} to ${parsed.data.status}` }, { status: 400 });
   }
 
+  // A new price asked at the home must be answered by the customer before the work starts or is marked done.
+  if (parsed.data.status === "WORKING" || parsed.data.status === "DONE") {
+    const pending = await prisma.visitCharge.findFirst({ where: { bookingId: id, status: "ASKED" }, select: { id: true } });
+    if (pending) return NextResponse.json({ error: "Wait for the customer to accept or refuse the new price first.", code: "PRICE_PENDING" }, { status: 409 });
+  }
+
   // No double-booking: a pro finishes the job he is on (marks it done) before heading to the next one.
   if (parsed.data.status === "ON_MY_WAY") {
     const other = await prisma.booking.findFirst({

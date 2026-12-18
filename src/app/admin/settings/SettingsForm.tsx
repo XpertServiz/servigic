@@ -50,6 +50,8 @@ export function SettingsForm({
     announcementBody: string;
     announcementAudience: "ALL" | "CUSTOMER" | "PROVIDER";
     minAndroidVersionCode: number;
+    minVersionCustomer: number;
+    minVersionPro: number;
     faceVerifyMode: string;
     faceMatchMinPct: number;
     cancelFeeOnWayPct: number;
@@ -305,7 +307,8 @@ export function SettingsForm({
         <div className="grid gap-3">
           {(
             [
-              ["minAndroidVersionCode", "Oldest Android app version still allowed (version code)", "Apps older than this show a \"please update\" screen. 0 = off. Use it when an old build is broken or unsafe."],
+              ["minVersionCustomer", "Oldest Customer app allowed (version code)", "Customer app builds older than this show a \"please update\" screen. 0 = off. Set it only after the new build is live on Google Play."],
+              ["minVersionPro", "Oldest Pro app allowed (version code)", "Pro app builds older than this show a \"please update\" screen. 0 = off. The two apps have different version numbers, so each has its own."],
               ["minTopUpPKR", "Smallest wallet top-up: Pakistan reference (PKR)", "A pro cannot submit a top-up below this amount. Other countries are scaled automatically (override in Markets & Launch)."],
             ] as const
           ).map(([key, label, desc]) => (

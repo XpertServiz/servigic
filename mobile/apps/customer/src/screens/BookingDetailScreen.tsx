@@ -14,6 +14,7 @@ import { StatusStepper, PriceText, RatingStars, ConfettiBurst, GradientButton, G
 import { DestinationMarker, TrackedBikeMarker } from "../components/MapPins";
 import { Icon } from "../components/Icon";
 import { DraggableSheet } from "../components/DraggableSheet";
+import { VisitChargeCard } from "../components/VisitChargeCard";
 import { sound } from "../lib/sound";
 import { colors, mapStyle, mapProvider } from "../lib/theme";
 import { enumLabel, STATUS_STEPS, statusStepIndex } from "../lib/status";
@@ -232,6 +233,8 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
         </View>
 
         {stepIndex >= 0 && <StatusStepper labels={stepLabels} activeIndex={stepIndex} />}
+
+        <VisitChargeCard bookingId={bookingId} visit={booking.visit as api.VisitInfo | null | undefined} visitChargePKR={booking.visitChargePKR as number | undefined} status={status} onChanged={load} />
 
         {CANCELLABLE_STATUSES.includes(status) && (
           <Pressable onPress={() => setCancelSheetOpen(true)} style={{ marginTop: 14, alignSelf: "flex-start" }}>

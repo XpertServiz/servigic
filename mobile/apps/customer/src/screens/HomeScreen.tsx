@@ -75,8 +75,10 @@ export default function HomeScreen({ navigation }: Props) {
 
   useFocusEffect(load);
 
-  // Market config (handoff section 11.6): outside a launch area there is nothing to post, only a waitlist.
-  const outsideArea = !acceptingJobs || market.outsideArea;
+  // Market config (handoff section 11.6): only a closed city replaces Home with the waitlist. Being outside the area right
+  // now (GPS) does not: a customer at the office can still book for his home, and the job address decides.
+  const outsideArea = !acceptingJobs;
+  const gpsOutside = acceptingJobs && market.outsideArea;
 
   const pulseScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 2.4] });
   const pulseOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] });
@@ -93,10 +95,15 @@ export default function HomeScreen({ navigation }: Props) {
           <HeaderActions />
         </View>
 
+        {/* Big Projects first: full renovation and major works. */}
         {projectsOn && (
-          <Pressable onPress={() => navigateRoot("Projects")} style={{ marginHorizontal: 16, marginBottom: 12, padding: 16, borderRadius: 16, backgroundColor: colors.accentTint, borderWidth: 1, borderColor: colors.accentBorder }}>
-            <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>{t("proj.home")}</Text>
-            <Text style={{ color: colors.textSecondary, marginTop: 4, fontSize: 13 }}>Building or renovating? Get a free estimate for the whole job.</Text>
+          <Pressable onPress={() => navigateRoot("Projects")} style={styles.renoCard}>
+            <Text style={{ fontSize: 30 }}>🏗️</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.text, fontWeight: "800", fontSize: 16 }}>{t("home.renoTitle")}</Text>
+              <Text style={{ color: colors.textSecondary, marginTop: 4, fontSize: 13 }}>{t("home.renoSub")}</Text>
+            </View>
+            <Text style={{ color: colors.accent, fontSize: 22, fontWeight: "800" }}>›</Text>
           </Pressable>
         )}
 
@@ -124,6 +131,12 @@ export default function HomeScreen({ navigation }: Props) {
         <View style={{ paddingHorizontal: 18, paddingTop: 12 }}>
           <AnnouncementCard />
         </View>
+
+        {gpsOutside && (
+          <View style={{ marginHorizontal: 18, marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.accentBorder, backgroundColor: colors.accentTint }}>
+            <Text style={{ color: colors.textSecondary, fontSize: 12.5, lineHeight: 18 }}>📍 {t("market.gpsOutsideNote")}</Text>
+          </View>
+        )}
 
         {outsideArea && (
           <View style={{ paddingHorizontal: 18, paddingTop: 18 }}>
@@ -229,6 +242,7 @@ export default function HomeScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  renoCard: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginBottom: 12, padding: 16, borderRadius: 16, backgroundColor: colors.accentTint, borderWidth: 1.5, borderColor: colors.accent },
   header: { paddingHorizontal: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   greeting: { color: colors.text, fontSize: 30, fontWeight: "800" },
   headerSub: { color: colors.textMuted, fontSize: 13, marginTop: 2 },

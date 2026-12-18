@@ -16,6 +16,7 @@ import { CancelBookingSheet } from "./CancelBookingSheet";
 import { OnTheWayView } from "./booking/OnTheWayView";
 import { JobActiveView } from "./booking/JobActiveView";
 import { JobDoneView } from "./booking/JobDoneView";
+import { VisitChargeCard } from "../components/VisitChargeCard";
 import type { BookingActions, BookingData } from "./booking/types";
 
 const CANCELLABLE_STATUSES = ["CONFIRMED", "ON_MY_WAY", "ARRIVED"];
@@ -153,12 +154,13 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
     openCancel: () => setCancelSheetOpen(true),
   };
   const canCancel = !!status && CANCELLABLE_STATUSES.includes(status);
+  const visitCard = status ? <VisitChargeCard bookingId={bookingId} status={status} totalPKR={booking.totalPKR} visitChargePKR={booking.visitChargePKR} visit={booking.visit} onChanged={load} /> : null;
 
   let body: React.ReactNode;
   if (status && MAP_STATUSES.includes(status) && action) {
-    body = <OnTheWayView booking={booking} actions={actions} myLocation={myLocation} ctaLabel={t(action.labelKey)} canCancel={canCancel} />;
+    body = <OnTheWayView booking={booking} actions={actions} myLocation={myLocation} ctaLabel={t(action.labelKey)} canCancel={canCancel} extra={visitCard} />;
   } else if (status === "WORKING") {
-    body = <JobActiveView booking={booking} actions={actions} />;
+    body = <JobActiveView booking={booking} actions={actions} extra={visitCard} />;
   } else if (status === "DONE") {
     body = <JobDoneView booking={booking} onBackToJobs={() => navigation.popToTop()} />;
   } else {
@@ -175,6 +177,8 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
             <StatusStepper labels={STATUS_STEPS.map((s) => enumLabel(td, "booking", s))} activeIndex={statusStepIndex(status)} />
           </View>
         )}
+
+        {visitCard}
 
         {booking.revealStage !== "LOCKED" && (
           <Card style={{ marginTop: 16 }}>

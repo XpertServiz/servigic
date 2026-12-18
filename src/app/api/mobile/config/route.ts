@@ -18,17 +18,20 @@ import { whatsappDigits } from "@/lib/phone";
 import { headers } from "next/headers";
 import { acceptsJobs, getMarkets, marketForCity, marketForCountry, marketForPoint } from "@/lib/marketConfig";
 import { prisma } from "@/lib/prisma";
+import { currentSession } from "@/lib/requireRole";
 import { walletLimitsForMarket } from "@/lib/walletLimits";
 
 // Admin-controlled things every app reads at start-up: an announcement banner, the oldest app version still allowed,
 // where to update, and the support WhatsApp number (Admin > Settings). Changing them never needs an app release.
-async function appControls() {
+async function appControls(app: "customer" | "pro" | null) {
   const s = await prisma.siteSettings.findUnique({ where: { id: "singleton" } }).catch(() => null);
   const title = s?.announcementTitle?.trim();
   const body = s?.announcementBody?.trim();
   return {
     announcement: s?.announcementActive && (title || body) ? { title: title ?? "", body: body ?? "", audience: s.announcementAudience } : null,
-    minVersionCode: s?.minAndroidVersionCode ?? 0,
+    // Each app has its own oldest allowed build (their version numbers differ, so one number cannot fit both).
+    // Unknown app (an old build before sign-in) = no block.
+    minVersionCode: app === "customer" ? (s?.minVersionCustomer ?? 0) : app === "pro" ? (s?.minVersionPro ?? 0) : 0,
     storeUrls: { pro: s?.storeUrlPro ?? null, customer: s?.storeUrlCustomer ?? null },
     supportWhatsapp: whatsappDigits(s?.whatsappSupportNumber),
     minTopUpPKR: s?.minTopUpPKR ?? 500,
@@ -50,7 +53,11 @@ export async function GET(req: Request) {
   const headerList = await headers();
   const geoCountry = (headerList.get("x-vercel-ip-country") || headerList.get("cf-ipcountry") || "").toUpperCase() || null;
 
-  const [markets, app] = await Promise.all([getMarkets(), appControls()]);
+  // Which app is asking: new builds say so (?app=customer|pro); older ones are known by the signed-in account's role.
+  const appParam = url.searchParams.get("app");
+  const role = appParam ? null : (await currentSession().catch(() => null))?.user?.role;
+  const appKind = appParam === "customer" || appParam === "pro" ? appParam : role === "CUSTOMER" ? "customer" : role === "PROVIDER" ? "pro" : null;
+  const [markets, app] = await Promise.all([getMarkets(), appControls(appKind)]);
   // No market config at all (table empty / unreachable): behave as before, everything is open.
   if (markets.length === 0) return NextResponse.json({ legacyOpen: true, country: geoCountry, market: null, acceptingJobs: true, trades: {}, app });
 

@@ -664,6 +664,9 @@ model Bid {
   status          BidStatus       @default(PENDING)
   declineReason   String?
   counterPricePKR Int?
+  // What the pro charges for coming to look if the customer refuses a higher price at the home (0 = free visit).
+  // Waived when the customer accepts. Paid in cash to the pro, who keeps all of it (no commission).
+  visitChargePKR  Int             @default(0)
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -707,9 +710,12 @@ model Booking {
   cancelProof     Json?
   // Optional "photo of finished work" from the pro (max 2 MB), deleted with the job's media 24 h after the job ends.
   completionPhotoUrl String?
+  // Copied from the accepted bid. See VisitCharge for what happened at the home.
+  visitChargePKR  Int             @default(0)
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
+  visitCharge             VisitCharge?
   payment                 Payment?
   payout                  Payout?
   locationPings           LocationPing[]
@@ -1181,7 +1187,9 @@ model SiteSettings {
   cancelFeeOnWayPct         Int     @default(10)
   cancelFeeArrivedPct       Int     @default(15)
   faceMatchMinPct           Int     @default(50)
-  minAndroidVersionCode     Int     @default(0)     // apps older than this show "please update" (0 = off)
+  minAndroidVersionCode     Int     @default(0)     // no longer read: one number cannot fit both apps (see the two below)
+  minVersionCustomer        Int     @default(0)     // Customer app builds older than this show "please update" (0 = off)
+  minVersionPro             Int     @default(0)     // Pro app builds older than this show "please update" (0 = off)
   storeUrlPro               String?
   storeUrlCustomer          String?
   minTopUpPKR               Int     @default(500)
@@ -1241,6 +1249,45 @@ model PlacesUsage {
   month     String   @id // "2026-10"
   requests  Int      @default(0)
   updatedAt DateTime @updatedAt
+}
+
+// Google address search (job address suggestions): requests counted per month and kind, so they stay inside Google's free
+// monthly amount. kind = "autocomplete" (suggestions) | "details" (the picked address's map position).
+model AddressSearchUsage {
+  month     String
+  kind      String
+  requests  Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([month, kind])
+}
+
+// The pro asked a higher price at the home than his accepted bid. The customer accepts (the visit charge is waived) or
+// refuses (the job ends and the customer pays only the visit charge, in cash to the pro, who keeps all of it).
+// status: ASKED | WAIVED | OWED | PRO_MARKED | PAID | DISPUTED | FREE (refused, but the visit was free)
+// No accounting entries: Servigic receives none of this money. Records only (Admin > Visit charges).
+model VisitCharge {
+  id            String    @id @default(cuid())
+  bookingId     String    @unique
+  booking       Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  providerId    String
+  customerId    String
+  city          String
+  currency      String
+  chargePKR     Int
+  bidPricePKR   Int
+  askedPricePKR Int
+  note          String?
+  status        String    @default("ASKED")
+  askedAt       DateTime  @default(now())
+  respondedAt   DateTime?
+  proMarkedAt   DateTime?
+  confirmedAt   DateTime?
+  adminNote     String?
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status])
+  @@index([providerId])
 }
 
 model LocaleConfig {
@@ -1324,6 +1371,9 @@ model Market {
   // with unpaid commission a pro may have before new jobs pause until he tops up.
   proRadiusMaxKm Int?
   maxUnpaidJobs  Int?
+  // Visit charge a pro may put in his bid here, in this market's currency (Admin > Visit charges). Max 0 = no visit charges.
+  visitChargeMin Int @default(0)
+  visitChargeMax Int @default(0)
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 

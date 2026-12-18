@@ -27,6 +27,9 @@ export interface BookingData {
   totalDurationMinutes?: number | null;
   workDurationMinutes?: number | null;
   estimatedPartsNote?: string | null;
+  /** Visit charge from the bid, and the price asked at the home (see components/VisitChargeCard). */
+  visitChargePKR?: number;
+  visit?: import("../../lib/api").VisitInfo | null;
 }
 
 export interface BookingActions {

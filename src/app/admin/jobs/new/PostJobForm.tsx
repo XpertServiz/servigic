@@ -5,6 +5,8 @@ import { useState } from "react";
 import { areaExample } from "@/lib/areaExamples";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { AddressSearchBox } from "@/components/AddressSearchBox";
+import { cityCenter } from "@/lib/cityCenters";
 
 interface Category {
   id: string;
@@ -155,6 +157,17 @@ export function PostJobForm({ categories, cities, places }: { categories: Catego
       </div>
 
       <div>
+        <label className={label}>Find the address</label>
+        <AddressSearchBox
+          className={input}
+          country={country}
+          near={cityCenter(f.city)}
+          onPick={(p) => set({ exactAddress: p.address || f.exactAddress, coords: `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`, ...(p.area && !f.areaLabel ? { areaLabel: p.area } : {}) })}
+        />
+        <p className="mt-1 text-xs text-text-muted">Pick the address from the list: the full address and the map location below are filled in for you. Check them before posting.</p>
+      </div>
+
+      <div>
         <label className={label}>Full address</label>
         <input className={input} required value={f.exactAddress} onChange={(e) => set({ exactAddress: e.target.value })} />
       </div>
@@ -163,7 +176,7 @@ export function PostJobForm({ categories, cities, places }: { categories: Catego
         <label className={label}>Map location (recommended)</label>
         <input className={input} placeholder="24.8607, 67.0011" value={f.coords} onChange={(e) => set({ coords: e.target.value })} />
         <p className="mt-1 text-xs text-text-muted">
-          Right-click the spot in Google Maps and copy the coordinates. Pros are matched by distance from this point; if left empty the city centre is used.
+          Filled in when you pick an address above, or right-click the spot in Google Maps and paste the coordinates. Pros are matched by distance from this point, and it must be inside the service area. If left empty the city centre is used, which may be outside the service area.
         </p>
       </div>
 

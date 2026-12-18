@@ -9,6 +9,7 @@ import { Button, Card, Badge } from "../components/ui";
 import { PriceText, ProviderAvatar, SegmentedControl, EmptyState, haptic } from "../components/ds";
 import { WaitingHero } from "../components/WaitingHero";
 import { RequestManager } from "../components/RequestManager";
+import { currencyCode } from "../lib/currency";
 import { colors } from "../lib/theme";
 import { enumLabel } from "../lib/status";
 import { useI18n } from "../lib/i18n";
@@ -24,6 +25,8 @@ interface BidView {
   afterCurrentJob?: boolean;
   message: string | null;
   estimatedPartsNote: string | null;
+  /** Paid only if the customer refuses a higher price at the home (0 = free visit). Missing from an older server. */
+  visitChargePKR?: number;
   status: string;
   ratingAvg: number;
   ratingCount: number;
@@ -199,6 +202,14 @@ export default function JobDetailScreen({ route, navigation }: Props) {
             {bid.ratingCount > 0 ? `${bid.ratingAvg.toFixed(1)}★` : t("bids.new")} · {bid.distanceBand} · {t("bids.eta", { n: bid.etaMinutes })}
           </Text>
           {bid.afterCurrentJob && <Text style={{ color: colors.accent, marginTop: 4, fontSize: 12, fontWeight: "700" }}>⏳ {t("bids.finishingOther")}</Text>}
+          {bid.visitChargePKR != null && (
+            <View style={{ marginTop: 6 }}>
+              <Text style={{ color: bid.visitChargePKR > 0 ? colors.text : colors.success, fontSize: 12.5, fontWeight: "700" }}>
+                🏠 {bid.visitChargePKR > 0 ? t("bids.visitCharge", { amount: `${currencyCode()} ${bid.visitChargePKR.toLocaleString()}` }) : t("bids.freeVisit")}
+              </Text>
+              {bid.visitChargePKR > 0 && <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 2, lineHeight: 15 }}>{t("bids.visitNote")}</Text>}
+            </View>
+          )}
           {bid.estimatedPartsNote && (
             <Text style={{ color: colors.textMuted, marginTop: 6, fontSize: 12, lineHeight: 17 }}>🔧 {t("bids.partsEstimate", { note: bid.estimatedPartsNote })}</Text>
           )}

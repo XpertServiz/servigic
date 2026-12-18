@@ -68,7 +68,8 @@ export function useMarketConfig(opts: { useGps?: boolean } = {}) {
       try {
         const perm = await Location.requestForegroundPermissionsAsync();
         if (perm.status === "granted") {
-          const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+          // A recent fix only: an old one can be far from where the person is now (wrong "outside the area").
+          const pos = (await Location.getLastKnownPositionAsync({ maxAge: 2 * 60 * 1000, requiredAccuracy: 200 })) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
           if (pos) here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         }
       } catch {

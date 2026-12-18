@@ -26,7 +26,7 @@ function formatElapsed(ms: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-export function JobActiveView({ booking, actions }: { booking: BookingData; actions: BookingActions }) {
+export function JobActiveView({ booking, actions, extra }: { booking: BookingData; actions: BookingActions; extra?: React.ReactNode }) {
   useCurrencyCode(); // re-render when the currency (SAR, PKR ...) becomes known
   const t = useT();
   const insets = useSafeAreaInsets();
@@ -98,6 +98,7 @@ export function JobActiveView({ booking, actions }: { booking: BookingData; acti
         <Text style={styles.jobSub}>
           {booking.otherPartyName} · {booking.exactAddress ?? booking.areaLabel ?? ""}
         </Text>
+        {extra}
 
         <View style={styles.priceCard}>
           <Text style={{ fontSize: 13, color: colors.textMuted }}>{t("active.agreedPrice")}</Text>

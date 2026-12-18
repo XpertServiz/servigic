@@ -20,6 +20,15 @@ const EMERGENCY_ETA_MINUTES = [15, 30, 45, 60];
 // A pro who is finishing another job: longer arrival choices (the customer sees he is finishing one first).
 const BUSY_ETA_MINUTES = [30, 60, 120, 180];
 
+type VisitRules = { min: number; max: number; typical: number | null; distanceKm: number | null };
+
+/** The hint under the visit charge: against the usual charge here when known, else against the allowed maximum. */
+function visitHint(v: number, r: VisitRules): "free" | "great" | "fair" | "high" {
+  if (v <= 0) return "free";
+  if (r.typical != null && r.typical > 0) return v <= r.typical ? "great" : v <= r.typical * 1.3 ? "fair" : "high";
+  return v <= r.max * 0.4 ? "great" : v <= r.max * 0.7 ? "fair" : "high";
+}
+
 // Step of the price buttons: about 5% of the customer's offer (or the suggested price), in a round number.
 function stepFor(base: number) {
   const raw = base * 0.05;
@@ -37,6 +46,8 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const [eta, setEta] = useState("");
   const [message, setMessage] = useState("");
   const [partsNote, setPartsNote] = useState("");
+  // Visit charge: charged only if the customer refuses a higher price at the home (0 = free visit).
+  const [visitCharge, setVisitCharge] = useState(0);
   const [busy, setBusy] = useState(false);
   const [winHint, setWinHint] = useState<{ winProbability: number; isHeuristic: boolean } | null>(null);
   const [online, setOnlineState] = useState(true);
@@ -67,11 +78,15 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         const offered = Number(data.job.budgetPKR) || 0;
         const guided = (data.job.guide as { suggested?: number } | null)?.suggested ?? 0;
         if (offered > 0 || guided > 0) setPrice(offered > 0 ? offered : guided);
+        // Start from the usual visit charge here, else 40% of the allowed maximum, in a round number.
+        const vr = data.job.visit as VisitRules | undefined;
+        if (vr && vr.max > 0) setVisitCharge(Math.min(vr.max, Math.max(vr.min, vr.typical ?? Math.round((vr.max * 0.4) / 50) * 50)));
       }
       if (data.myBid) {
         setPrice((data.myBid as { pricePKR: number }).pricePKR);
         setEta(String((data.myBid as { etaMinutes: number }).etaMinutes));
         setPartsNote((data.myBid as { estimatedPartsNote?: string | null }).estimatedPartsNote ?? "");
+        setVisitCharge((data.myBid as { visitChargePKR?: number }).visitChargePKR ?? 0);
       }
     });
   }, [jobId, navigation]);
@@ -92,6 +107,8 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     return () => clearTimeout(timeout);
   }, [jobId, price, eta]);
 
+  const visitRules = (job?.visit as VisitRules | undefined) ?? null;
+
   async function submitBid() {
     const isFirstSubmit = !myBid;
     setBusy(true);
@@ -102,6 +119,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         etaMinutes: Number(eta),
         message: message || undefined,
         estimatedPartsNote: partsNote || undefined,
+        ...(visitRules && visitRules.max > 0 ? { visitChargePKR: visitCharge } : {}),
       });
       haptic.success();
       sound.bidSent();
@@ -157,6 +175,9 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const step = stepFor(offer || (job.guide as { suggested?: number } | null)?.suggested || 1500);
   const cur = (job.currency as string | undefined) ?? "";
   const diffPct = offer > 0 && price > 0 ? Math.round(((price - offer) / offer) * 100) : 0;
+  const visitStep = visitRules && visitRules.max >= 1000 ? 100 : 50;
+  const hint = visitRules && visitRules.max > 0 ? visitHint(visitCharge, visitRules) : null;
+  const hintColor = hint === "high" ? colors.dangerSoft : hint === "fair" ? colors.accent : colors.success;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 18, paddingBottom: 40 + insets.bottom }}>
@@ -273,6 +294,37 @@ export default function JobDetailScreen({ route, navigation }: Props) {
           <View style={{ marginTop: 8 }}>
             <Field label={t("bid.customEta")} keyboardType="number-pad" value={eta} onChangeText={setEta} />
           </View>
+
+          {visitRules && visitRules.max > 0 && (
+            <View style={{ marginBottom: 16 }}>
+              <Text style={styles.label}>{t("bid.visitLabel")}</Text>
+              <View style={styles.stepperRow}>
+                <Pressable onPress={() => setVisitCharge((v) => Math.max(visitRules.min, v - visitStep))} style={styles.stepperBtn}>
+                  <Text style={styles.stepperBtnText}>−</Text>
+                </Pressable>
+                <View style={{ flex: 1, alignItems: "center" }}>
+                  {visitCharge > 0 ? <PriceText pkr={visitCharge} size="md" /> : <Text style={{ color: colors.success, fontSize: 18, fontWeight: "800" }}>{t("bids.freeVisit")}</Text>}
+                </View>
+                <Pressable onPress={() => setVisitCharge((v) => Math.min(visitRules.max, v + visitStep))} style={styles.stepperBtn}>
+                  <Text style={styles.stepperBtnText}>+</Text>
+                </Pressable>
+              </View>
+              {visitRules.min === 0 && visitCharge > 0 && (
+                <Pressable onPress={() => setVisitCharge(0)} style={{ marginTop: 8, alignSelf: "center" }}>
+                  <Text style={{ color: colors.success, fontWeight: "700", fontSize: 12.5 }}>{t("bids.freeVisit")}?</Text>
+                </Pressable>
+              )}
+              {hint && (
+                <Text style={{ marginTop: 8, fontSize: 12.5, fontWeight: "700", color: hintColor }}>
+                  {hint === "free" ? "🎁 " + t("bid.hintFree") : hint === "great" ? "👍 " + t("bid.hintGreat") : hint === "fair" ? "👌 " + t("bid.hintFair") : "⚠️ " + t("bid.hintHigh")}
+                </Text>
+              )}
+              <Text style={{ color: colors.textFainter, fontSize: 11, marginTop: 4 }}>
+                {t("bid.visitRange", { min: `${cur} ${visitRules.min.toLocaleString()}`, max: `${cur} ${visitRules.max.toLocaleString()}` })}
+                {visitRules.distanceKm != null ? ` · ${t("bid.visitDistance", { km: visitRules.distanceKm })}` : ""}
+              </Text>
+            </View>
+          )}
 
           {winHint && (
             <Text style={{ color: colors.accent, fontWeight: "700", marginBottom: 10 }}>

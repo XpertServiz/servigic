@@ -211,7 +211,9 @@ export function getMarketConfig(city?: string | null, point?: GeoPoint | null) {
   const q: string[] = [];
   if (city) q.push(`city=${encodeURIComponent(city)}`);
   if (point) q.push(`lat=${point.lat}`, `lng=${point.lng}`);
-  return request<MarketConfig>(`/api/mobile/config${q.length ? `?${q.join("&")}` : ""}`);
+  // Which app is asking: each app has its own "oldest build allowed" (Admin > Settings).
+  q.push("app=customer");
+  return request<MarketConfig>(`/api/mobile/config?${q.join("&")}`);
 }
 
 export function joinWaitlist(input: { trade?: string; role?: "CUSTOMER" | "PROVIDER"; city?: string; email?: string; phone?: string; lat?: number; lng?: number; area?: string }) {
@@ -549,4 +551,24 @@ export function answerProjectEstimate(id: string, action: "accept" | "revise" | 
 
 export function rateProject(id: string, rating: number, comment?: string) {
   return request<{ ok: true }>(`/api/mobile/projects/${id}/rate`, { method: "POST", body: JSON.stringify({ rating, comment }) });
+}
+
+// ─── Address search (Google while the month's free amount lasts, then a free map search) ───
+export type AddressSuggestion = { id: string; title: string; subtitle: string };
+export type AddressPlace = { lat: number; lng: number; address: string; area: string | null };
+export function searchAddress(q: string, session: string, country?: string | null, near?: GeoPoint | null) {
+  const p = [`q=${encodeURIComponent(q)}`, `session=${encodeURIComponent(session)}`];
+  if (country) p.push(`country=${encodeURIComponent(country)}`);
+  if (near) p.push(`lat=${near.lat}`, `lng=${near.lng}`);
+  return request<{ source: "google" | "free"; items: AddressSuggestion[] }>(`/api/places/search?${p.join("&")}`);
+}
+export function getAddressPlace(id: string, session: string) {
+  return request<{ place: AddressPlace }>(`/api/places/details?id=${encodeURIComponent(id)}&session=${encodeURIComponent(session)}`);
+}
+
+// ─── Price at the home / visit charge ───
+export type VisitInfo = { status: string; chargePKR: number; bidPricePKR: number; askedPricePKR: number; note: string | null; askedAt: string };
+export type VisitAction = { action: "ASK"; pricePKR: number; note?: string } | { action: "ACCEPT" | "REFUSE" | "PRO_RECEIVED" | "CONFIRM_PAID" | "NOT_PAID" };
+export function visitAction(bookingId: string, body: VisitAction) {
+  return request<{ ok: true; status?: string }>(`/api/mobile/bookings/${bookingId}/visit`, { method: "POST", body: JSON.stringify(body) });
 }

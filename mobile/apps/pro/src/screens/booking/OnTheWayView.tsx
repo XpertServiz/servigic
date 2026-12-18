@@ -32,12 +32,15 @@ export function OnTheWayView({
   myLocation,
   ctaLabel,
   canCancel,
+  extra,
 }: {
   booking: BookingData;
   actions: BookingActions;
   myLocation: { lat: number; lng: number } | null;
   ctaLabel: string;
   canCancel: boolean;
+  /** Shown under the steps (the price at the home card). */
+  extra?: React.ReactNode;
 }) {
   useCurrencyCode(); // re-render when the currency (SAR, PKR ...) becomes known
   const { t, td } = useI18n();
@@ -115,6 +118,7 @@ export function OnTheWayView({
         }
       >
         <StatusStepper labels={stepLabels} activeIndex={statusStepIndex(booking.status)} />
+        {extra}
 
         <View style={styles.addressCard}>
           <Text style={styles.addressLabel}>{t("booking.jobAddress")}</Text>

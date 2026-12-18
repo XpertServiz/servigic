@@ -35,6 +35,9 @@ async function resolveSession(): Promise<Session | null> {
   return auth();
 }
 
+/** The caller's session if signed in (web cookie or app token), else null. For routes that are public but answer differently. */
+export const currentSession = resolveSession;
+
 // Every API route must call this before touching data scoped to a role —
 // proxy.ts only gates page navigation, not the underlying API routes.
 export async function requireRole(...roles: Role[]): Promise<RequireRoleResult> {

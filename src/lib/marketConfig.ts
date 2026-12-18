@@ -25,6 +25,9 @@ export interface MarketSnapshot {
   /** Per-zone overrides; null = the global setting. */
   proRadiusMaxKm: number | null;
   maxUnpaidJobs: number | null;
+  /** Visit charge range a pro may bid here (market currency); max 0 = no visit charges. */
+  visitChargeMin: number;
+  visitChargeMax: number;
   /** trade → { enabled, maxActivePros } */
   trades: Record<string, { enabled: boolean; maxActivePros: number | null }>;
 }
@@ -46,6 +49,8 @@ async function readMarkets(): Promise<MarketSnapshot[]> {
       minTopUp: m.minTopUp,
       proRadiusMaxKm: m.proRadiusMaxKm,
       maxUnpaidJobs: m.maxUnpaidJobs,
+      visitChargeMin: m.visitChargeMin,
+      visitChargeMax: m.visitChargeMax,
       trades: Object.fromEntries(m.categories.map((c) => [c.trade, { enabled: c.enabled, maxActivePros: c.maxActivePros }])),
     }));
 }

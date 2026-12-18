@@ -8,6 +8,7 @@ import { headers } from "next/headers";
 import { getMarkets } from "@/lib/marketConfig";
 import { faceBlock } from "@/lib/faceCheck";
 import { proServesJob, radiusLimitsFor } from "@/lib/dispatch";
+import { visitRangeFor } from "@/lib/visitCharge";
 
 export async function POST(req: Request) {
   const auth = await requireRole("PROVIDER");
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { jobId, pricePKR, etaMinutes, message, estimatedPartsNote } = parsed.data;
+  const { jobId, pricePKR, etaMinutes, message, estimatedPartsNote, visitChargePKR } = parsed.data;
 
   const profile = await prisma.providerProfile.findUnique({ where: { userId: auth.session.user.id } });
   if (!profile || profile.verificationLevel < 1) {
@@ -81,6 +82,17 @@ export async function POST(req: Request) {
     if (!verdict.ok) return NextResponse.json({ error: verdict.message, code: verdict.code === "OTHER_COUNTRY" ? "OTHER_COUNTRY" : "OUT_OF_AREA" }, { status: 403 });
   }
 
+  // The visit charge must sit inside this market's range (Admin > Visit charges). Max 0 = this market has none.
+  if (visitChargePKR !== undefined) {
+    const range = visitRangeFor(markets, job);
+    if (visitChargePKR > range.max || visitChargePKR < range.min) {
+      return NextResponse.json(
+        { error: range.max === 0 ? "Visit charges are not used in this area. Set the visit charge to 0." : `The visit charge must be between ${range.min.toLocaleString()} and ${range.max.toLocaleString()}.`, code: "VISIT_CHARGE_RANGE", range },
+        { status: 400 },
+      );
+    }
+  }
+
   const safeMessage = message ? scrubContactInfo(message) : undefined;
 
   // Is the pro on another job right now? The customer then sees that he is finishing one before he arrives.
@@ -89,7 +101,7 @@ export async function POST(req: Request) {
   const alreadyBid = await prisma.bid.findUnique({ where: { jobId_providerId: { jobId, providerId: profile.id } }, select: { id: true } });
   const bid = await prisma.bid.upsert({
     where: { jobId_providerId: { jobId, providerId: profile.id } },
-    update: { pricePKR, etaMinutes, message: safeMessage, estimatedPartsNote, status: "PENDING", afterCurrentJob: busy },
+    update: { pricePKR, etaMinutes, message: safeMessage, estimatedPartsNote, status: "PENDING", afterCurrentJob: busy, ...(visitChargePKR !== undefined ? { visitChargePKR } : {}) },
     create: {
       jobId,
       providerId: profile.id,
@@ -99,6 +111,7 @@ export async function POST(req: Request) {
       message: safeMessage,
       estimatedPartsNote,
       afterCurrentJob: busy,
+      visitChargePKR: visitChargePKR ?? 0,
     },
   });
 

@@ -76,6 +76,7 @@ export async function acceptBid(bidId: string, customerId: string, opts: { admin
           providerUserId: bid.userId,
           providerId: bid.providerId,
           totalPKR: bid.pricePKR,
+          visitChargePKR: bid.visitChargePKR,
           commissionPKR,
           payoutPKR,
           matchType: isInstantMatch ? "INSTANT" : "BID",

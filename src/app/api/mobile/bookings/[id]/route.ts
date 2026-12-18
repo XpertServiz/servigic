@@ -6,6 +6,7 @@ import { getTimelineDurationMinutes } from "@/lib/jobDuration";
 import { getPaymentMode } from "@/lib/featureFlags";
 import { computeRevealStage } from "@/lib/reveal";
 import { cancelFeeRates, feeFor } from "@/lib/cancelFee";
+import { visitView } from "@/lib/visitCharge";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireRole("CUSTOMER", "PROVIDER");
@@ -24,6 +25,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       dispute: true,
       review: true,
       customerReview: true,
+      visitCharge: true,
     },
   });
 
@@ -58,6 +60,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       // What cancelling right now would cost the customer (0 until the pro is on the way), shown in the cancel window.
       cancelFeeIfCancelledPKR: isCustomer ? feeFor(booking.status, booking.totalPKR, await cancelFeeRates()) : 0,
       cancelFeePKR: booking.cancelFeePKR,
+      // Visit charge from the accepted bid, and what happened if the pro asked a higher price at the home.
+      visitChargePKR: booking.visitChargePKR,
+      visit: visitView(booking.visitCharge),
       jobsCompleted: booking.providerProfile.jobsCompleted,
       jobTitle: booking.job.title,
       categoryIcon: booking.job.category.icon,

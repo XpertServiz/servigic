@@ -8,6 +8,7 @@ import { getMarkets } from "@/lib/marketConfig";
 import { proServesJob, radiusLimitsFor } from "@/lib/dispatch";
 import { getTxCurrencyForCity } from "@/lib/txCurrency";
 import { priceGuideFor } from "@/lib/priceGuide";
+import { typicalVisitCharge, visitRangeFor } from "@/lib/visitCharge";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireRole("PROVIDER");
@@ -69,6 +70,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       budgetPKR: job.budgetPKR,
       currency: await getTxCurrencyForCity(job.city),
       guide: await priceGuideFor(job.categoryId, job.city).catch(() => null),
+      // Visit charge for the bid: the allowed range here, the usual charge for this service and city (null = not enough
+      // bids yet) and how far the job is from the pro's base, so he can price the trip.
+      visit: {
+        ...visitRangeFor(await getMarkets(), job),
+        typical: await typicalVisitCharge(job.categoryId, job.city),
+        distanceKm: profile.baseLat && profile.baseLng ? Math.round(haversineKm(job.lat, job.lng, profile.baseLat, profile.baseLng) * 10) / 10 : null,
+      },
     },
     myBid,
     // On another job right now: the bid screen offers later arrival times and the customer sees he is finishing one first.
