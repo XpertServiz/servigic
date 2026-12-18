@@ -1,6 +1,7 @@
 "use client";
 
 import { useTxCurrency } from "@/components/i18n/TxCurrency";
+import { VisitChargeSection, type VisitView } from "@/components/booking/VisitChargeSection";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -44,6 +45,8 @@ type BookingView = {
   revealStage: "LOCKED" | "MASKED" | "FULL";
   unlocked: boolean;
   changeOrders: ChangeOrderView[];
+  visitChargePKR: number;
+  visit: VisitView;
   totalDurationMinutes: number | null;
   workDurationMinutes: number | null;
 };
@@ -123,6 +126,8 @@ export function BookingDetailClient({
       <div className="mb-6">
         <StatusTimeline status={booking.status} />
       </div>
+
+      <VisitChargeSection role="CUSTOMER" bookingId={booking.id} status={booking.status} totalPKR={booking.totalPKR} visitChargePKR={booking.visitChargePKR} visit={booking.visit} cur={cur} />
 
       {["CONFIRMED", "ON_MY_WAY", "ARRIVED"].includes(booking.status) && (
         <CancelBookingSection bookingId={booking.id} role="CUSTOMER" />

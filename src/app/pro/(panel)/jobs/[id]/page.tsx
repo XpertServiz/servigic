@@ -10,6 +10,7 @@ import { headers } from "next/headers";
 import { windowText } from "@/lib/scheduleSlots";
 import { PhotoGallery } from "@/components/ui/PhotoGallery";
 import { BidForm } from "./BidForm";
+import { typicalVisitCharge, visitRangeFor } from "@/lib/visitCharge";
 
 export default async function ProviderJobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -86,6 +87,11 @@ export default async function ProviderJobDetailPage({ params }: { params: Promis
         verificationLevel={profile.verificationLevel}
         bidWinHintEnabled={flags.aiBidWinHint}
         customerOffer={job.budgetPKR}
+        visit={{
+          ...visitRangeFor(await getMarkets(), job),
+          typical: await typicalVisitCharge(job.categoryId, job.city),
+          distanceKm: profile.baseLat && profile.baseLng ? Math.round(haversineKm(job.lat, job.lng, profile.baseLat, profile.baseLng) * 10) / 10 : null,
+        }}
       />
     </div>
   );

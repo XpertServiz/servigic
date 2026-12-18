@@ -6,6 +6,19 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { Bid } from "@prisma/client";
 
+type VisitRules = { min: number; max: number; typical: number | null; distanceKm: number | null };
+
+/** Same hint as the Pro app: against the usual visit charge here when known, else against the allowed maximum. */
+function visitHint(v: number, r: VisitRules): { text: string; tone: string } {
+  if (v <= 0) return { text: "🎁 Free visit: customers love this", tone: "text-secondary" };
+  const level = r.typical != null && r.typical > 0 ? (v <= r.typical ? 0 : v <= r.typical * 1.3 ? 1 : 2) : v <= r.max * 0.4 ? 0 : v <= r.max * 0.7 ? 1 : 2;
+  return [
+    { text: "👍 Great, you're likely to be accepted", tone: "text-secondary" },
+    { text: "👌 Fair price", tone: "text-accent" },
+    { text: "⚠️ High: reduce it or you may lose this customer", tone: "text-danger" },
+  ][level];
+}
+
 export function BidForm({
   jobId,
   jobStatus,
@@ -13,6 +26,7 @@ export function BidForm({
   verificationLevel,
   bidWinHintEnabled,
   customerOffer,
+  visit,
 }: {
   jobId: string;
   jobStatus: string;
@@ -20,6 +34,8 @@ export function BidForm({
   verificationLevel: number;
   bidWinHintEnabled: boolean;
   customerOffer?: number | null;
+  /** Visit charge rules for this job's market (max 0 = no visit charges here). */
+  visit?: VisitRules;
 }) {
   const cur = useTxCurrency();
   const router = useRouter();
@@ -27,6 +43,10 @@ export function BidForm({
   const [eta, setEta] = useState(existingBid?.etaMinutes?.toString() ?? "");
   const [message, setMessage] = useState(existingBid?.message ?? "");
   const [partsNote, setPartsNote] = useState(existingBid?.estimatedPartsNote ?? "");
+  // Charged only if the customer refuses a higher price at the home (0 = free visit). Starts at the usual charge here.
+  const [visitCharge, setVisitCharge] = useState(
+    String(existingBid?.visitChargePKR ?? (visit && visit.max > 0 ? Math.min(visit.max, Math.max(visit.min, visit.typical ?? Math.round((visit.max * 0.4) / 50) * 50)) : 0)),
+  );
   const [pending, setPending] = useState(false);
   const [winHint, setWinHint] = useState<{ winProbability: number; isHeuristic: boolean } | null>(null);
 
@@ -76,6 +96,7 @@ export function BidForm({
           etaMinutes: Number(eta),
           message: message || undefined,
           estimatedPartsNote: partsNote || undefined,
+          ...(visit && visit.max > 0 ? { visitChargePKR: Number(visitCharge) || 0 } : {}),
         }),
       });
       const data = await res.json();
@@ -199,6 +220,29 @@ export function BidForm({
           />
         </div>
       </div>
+      {visit && visit.max > 0 && (
+        <div>
+          <label className="mb-1.5 block text-sm font-semibold text-text-muted">Visit charge ({cur}): only if the customer refuses a higher price at the home</label>
+          <input
+            type="number"
+            min={visit.min}
+            max={visit.max}
+            value={visitCharge}
+            onChange={(e) => setVisitCharge(e.target.value)}
+            className="w-full rounded-[10px] border border-border-subtle bg-bg-elevated-2 px-4 py-3 outline-none focus:border-accent sm:w-1/2"
+          />
+          {(() => {
+            const v = Number(visitCharge) || 0;
+            if (v > visit.max || v < visit.min) return <p className="mt-1.5 text-xs text-danger">Must be between {cur} {visit.min.toLocaleString()} and {cur} {visit.max.toLocaleString()}.</p>;
+            const h = visitHint(v, visit);
+            return <p className={`mt-1.5 text-xs font-semibold ${h.tone}`}>{h.text}</p>;
+          })()}
+          <p className="mt-1 text-xs text-text-dim">
+            Allowed: {cur} {visit.min.toLocaleString()} to {cur} {visit.max.toLocaleString()}
+            {visit.distanceKm != null ? ` · The job is about ${visit.distanceKm} km from your base.` : ""} Waived if the customer accepts your price. 0 = free visit.
+          </p>
+        </div>
+      )}
       {winHint && (
         <div className="rounded-[8px] border border-accent/30 bg-accent/10 px-3 py-2 text-xs font-semibold text-accent">
           💡 Price to win: ~{Math.round(winHint.winProbability * 100)}% chance

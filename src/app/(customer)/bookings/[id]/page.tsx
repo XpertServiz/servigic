@@ -24,6 +24,7 @@ export default async function CustomerBookingPage({ params }: { params: Promise<
       dispute: true,
       review: true,
       changeOrders: { orderBy: { createdAt: "desc" } },
+      visitCharge: true,
     },
   });
 
@@ -56,6 +57,8 @@ export default async function CustomerBookingPage({ params }: { params: Promise<
         unlocked,
         totalDurationMinutes: getTimelineDurationMinutes(booking.timeline, "CONFIRMED", "COMPLETED"),
         workDurationMinutes: getTimelineDurationMinutes(booking.timeline, "WORKING", "DONE"),
+        visitChargePKR: booking.visitChargePKR,
+        visit: booking.visitCharge ? { status: booking.visitCharge.status, chargePKR: booking.visitCharge.chargePKR, bidPricePKR: booking.visitCharge.bidPricePKR, askedPricePKR: booking.visitCharge.askedPricePKR, note: booking.visitCharge.note } : null,
         changeOrders: booking.changeOrders.map((c) => ({
           id: c.id,
           description: c.description,

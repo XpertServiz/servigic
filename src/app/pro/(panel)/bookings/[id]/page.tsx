@@ -15,6 +15,7 @@ export default async function ProviderBookingPage({ params }: { params: Promise<
       customer: { select: { name: true, phone: true } },
       customerReview: true,
       changeOrders: { orderBy: { createdAt: "desc" } },
+      visitCharge: true,
     },
   });
 
@@ -30,6 +31,7 @@ export default async function ProviderBookingPage({ params }: { params: Promise<
         id: booking.id,
         status: booking.status,
         payoutPKR: booking.payoutPKR,
+        totalPKR: booking.totalPKR,
         jobTitle: booking.job.title,
         categoryIcon: booking.job.category.icon,
         exactAddress: unlocked ? booking.job.exactAddress : null,
@@ -40,6 +42,8 @@ export default async function ProviderBookingPage({ params }: { params: Promise<
         hasReview: Boolean(booking.customerReview),
         revealStage,
         unlocked,
+        visitChargePKR: booking.visitChargePKR,
+        visit: booking.visitCharge ? { status: booking.visitCharge.status, chargePKR: booking.visitCharge.chargePKR, bidPricePKR: booking.visitCharge.bidPricePKR, askedPricePKR: booking.visitCharge.askedPricePKR, note: booking.visitCharge.note } : null,
         changeOrders: booking.changeOrders.map((c) => ({
           id: c.id,
           description: c.description,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTxCurrency } from "@/components/i18n/TxCurrency";
+import { VisitChargeSection, type VisitView } from "@/components/booking/VisitChargeSection";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -17,6 +18,7 @@ type BookingView = {
   id: string;
   status: string;
   payoutPKR: number;
+  totalPKR: number;
   jobTitle: string;
   categoryIcon: string;
   exactAddress: string | null;
@@ -28,6 +30,8 @@ type BookingView = {
   revealStage: "LOCKED" | "MASKED" | "FULL";
   unlocked: boolean;
   changeOrders: ChangeOrderView[];
+  visitChargePKR: number;
+  visit: VisitView;
 };
 
 const CHANGE_ORDER_STATUS_LABEL: Record<string, string> = {
@@ -113,6 +117,8 @@ export function ProviderBookingClient({ booking, currentUserId }: { booking: Boo
       <div className="mb-6">
         <StatusTimeline status={booking.status} />
       </div>
+
+      <VisitChargeSection role="PROVIDER" bookingId={booking.id} status={booking.status} totalPKR={booking.totalPKR} visitChargePKR={booking.visitChargePKR} visit={booking.visit} cur={cur} />
 
       {booking.status === "PENDING_PAYMENT" && (
         <div className="mb-6 rounded-[12px] border border-accent/30 bg-accent/10 p-4 text-sm font-semibold text-accent">
