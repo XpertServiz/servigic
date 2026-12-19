@@ -7,6 +7,15 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AddressSearchBox } from "@/components/AddressSearchBox";
 import { cityCenter } from "@/lib/cityCenters";
+import { UploadButton } from "@/lib/uploadthing";
+
+// Normal booking parts of the day (same as the Customer app): start hour and length.
+const SLOTS = [
+  { value: "MORNING", label: "Morning 9-12", start: 9, hours: 3 },
+  { value: "AFTERNOON", label: "Afternoon 12-4", start: 12, hours: 4 },
+  { value: "EVENING", label: "Evening 4-8", start: 16, hours: 4 },
+  { value: "NIGHT", label: "Night 8-11", start: 20, hours: 3 },
+] as const;
 
 interface Category {
   id: string;
@@ -38,6 +47,10 @@ export function PostJobForm({ categories, cities, places }: { categories: Catego
     scheduledAt: "",
     description: "",
     budget: "",
+    source: "whatsapp" as "whatsapp" | "admin",
+    preferredDate: "",
+    preferredSlot: "MORNING" as (typeof SLOTS)[number]["value"],
+    photos: [] as string[],
   });
   const set = (patch: Partial<typeof f>) => setF((cur) => ({ ...cur, ...patch }));
   const category = categories.find((c) => c.id === f.categoryId);
@@ -59,9 +72,17 @@ export function PostJobForm({ categories, cities, places }: { categories: Catego
           exactAddress: f.exactAddress,
           coords: f.coords || undefined,
           urgency: f.urgency,
-          scheduledAt: f.urgency === "SCHEDULED" && f.scheduledAt ? new Date(f.scheduledAt).toISOString() : undefined,
+          ...(f.urgency === "SCHEDULED" && f.preferredDate
+            ? (() => {
+                const slot = SLOTS.find((s) => s.value === f.preferredSlot) ?? SLOTS[0];
+                const [y, m, d] = f.preferredDate.split("-").map(Number);
+                return { scheduledAt: new Date(y, m - 1, d, slot.start).toISOString(), scheduledWindowMins: slot.hours * 60, preferredDate: f.preferredDate, preferredSlot: slot.value };
+              })()
+            : {}),
           description: f.description,
           budgetPKR: f.budget ? Number(f.budget) : undefined,
+          source: f.source,
+          photos: f.photos,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -77,6 +98,13 @@ export function PostJobForm({ categories, cities, places }: { categories: Catego
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
+      <div className="sm:w-1/2">
+        <label className={label}>Where did the request come from?</label>
+        <select className={input} value={f.source} onChange={(e) => set({ source: e.target.value as typeof f.source })}>
+          <option value="whatsapp">WhatsApp chat</option>
+          <option value="admin">Phone call / other</option>
+        </select>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={label}>Customer name</label>
@@ -182,17 +210,29 @@ export function PostJobForm({ categories, cities, places }: { categories: Catego
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className={label}>Preferred time</label>
+          <label className={label}>Booking type</label>
           <select className={input} value={f.urgency} onChange={(e) => set({ urgency: e.target.value as typeof f.urgency })}>
-            <option value="EMERGENCY">Emergency - right now</option>
-            <option value="TODAY">Today</option>
-            <option value="SCHEDULED">Schedule a date and time</option>
+            <option value="EMERGENCY">Urgent - as soon as possible</option>
+            <option value="SCHEDULED">Normal - pick a day and time slot</option>
+            <option value="TODAY">Today, any time</option>
           </select>
         </div>
         {f.urgency === "SCHEDULED" && (
-          <div>
-            <label className={label}>Date and time</label>
-            <input type="datetime-local" className={input} required value={f.scheduledAt} onChange={(e) => set({ scheduledAt: e.target.value })} />
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className={label}>Day</label>
+              <input type="date" className={input} required min={new Date().toISOString().slice(0, 10)} value={f.preferredDate} onChange={(e) => set({ preferredDate: e.target.value })} />
+            </div>
+            <div>
+              <label className={label}>Time slot</label>
+              <select className={input} value={f.preferredSlot} onChange={(e) => set({ preferredSlot: e.target.value as typeof f.preferredSlot })}>
+                {SLOTS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         )}
       </div>
@@ -200,6 +240,25 @@ export function PostJobForm({ categories, cities, places }: { categories: Catego
       <div>
         <label className={label}>Description of the job</label>
         <textarea className={input} rows={4} required minLength={10} value={f.description} onChange={(e) => set({ description: e.target.value })} />
+      </div>
+
+      <div>
+        <label className={label}>Photos from the customer (optional, up to 3)</label>
+        <div className="flex flex-wrap items-center gap-3">
+          {f.photos.map((p) => (
+            <button key={p} type="button" onClick={() => set({ photos: f.photos.filter((x) => x !== p) })} title="Remove">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p} alt="" className="h-20 w-20 rounded-[10px] object-cover" />
+            </button>
+          ))}
+          {f.photos.length < 3 && (
+            <UploadButton
+              endpoint="adminJobPhotos"
+              onClientUploadComplete={(files) => set({ photos: [...f.photos, ...files.map((x) => x.ufsUrl)].slice(0, 3) })}
+              onUploadError={(e) => { toast.error(e.message); }}
+            />
+          )}
+        </div>
       </div>
 
       <div className="sm:w-1/2">

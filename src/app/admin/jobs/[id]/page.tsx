@@ -3,6 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { ConfirmBidButton } from "./ConfirmBidButton";
+import { jobExtras } from "@/lib/jobView";
+import { SLOT_LABELS, slotDayLabel } from "@/lib/dispatch";
+import { whatsappDigits } from "@/lib/phone";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +18,7 @@ export default async function AdminJobDetailPage({ params }: { params: Promise<{
       customer: { select: { name: true, phone: true, managedByAdmin: true } },
       bids: {
         orderBy: { pricePKR: "asc" },
-        include: { provider: { select: { displayName: true, ratingAvg: true, ratingCount: true, jobsCompleted: true, isVerified: true } }, user: { select: { name: true, phone: true } } },
+        include: { provider: { select: { displayName: true, ratingAvg: true, ratingCount: true, jobsCompleted: true, isVerified: true, policeVerifiedAt: true } }, user: { select: { name: true, phone: true } } },
       },
       booking: { select: { id: true, status: true, totalPKR: true, confirmedByAdminId: true } },
       _count: { select: { dispatchAlerts: true } },
@@ -24,6 +27,12 @@ export default async function AdminJobDetailPage({ params }: { params: Promise<{
   if (!job) notFound();
 
   const adminPosted = Boolean(job.postedByAdminId);
+  const extras = await jobExtras(job);
+  const settings = await prisma.siteSettings.findUnique({ where: { id: "singleton" }, select: { storeUrlCustomer: true } });
+  const site = (process.env.NEXT_PUBLIC_APP_URL || "https://www.servigic.com").replace(/\/$/, "");
+  // "Send the customer the app link": opens WhatsApp to the customer with the install + track message (no WhatsApp API).
+  const customerWa = whatsappDigits(job.customer.phone);
+  const trackText = `Assalam o Alaikum ${job.customer.name}, aapki request Servigic par post ho gayi hai. Servigic app install karein aur isi number (${job.customer.phone}) se login karein - pros ke offers wahan nazar aayenge: ${settings?.storeUrlCustomer || site}\nWebsite par dekhein: ${site}/jobs/${job.id}`;
   const canConfirm = adminPosted && job.status === "OPEN";
 
   return (
@@ -52,8 +61,20 @@ export default async function AdminJobDetailPage({ params }: { params: Promise<{
         <div>
           <div className="text-xs uppercase tracking-wide text-text-muted">When</div>
           <div className="font-bold">
-            {job.urgency === "SCHEDULED" && job.scheduledAt ? job.scheduledAt.toLocaleString() : job.urgency === "EMERGENCY" ? "Emergency" : "Today"}
+            {extras.bookingType === "urgent" ? (
+              <span className="text-danger">🚨 URGENT - as soon as possible</span>
+            ) : job.preferredDate && job.preferredSlot ? (
+              `${slotDayLabel(job.preferredDate)} · ${SLOT_LABELS[job.preferredSlot] ?? job.preferredSlot}`
+            ) : job.urgency === "SCHEDULED" && job.scheduledAt ? (
+              job.scheduledAt.toLocaleString("en-GB", { timeZone: "Asia/Karachi" })
+            ) : job.urgency === "EMERGENCY" ? (
+              "Emergency"
+            ) : (
+              "Today"
+            )}
           </div>
+          {extras.urgentNoOffer && job.bids.length === 0 && <div className="text-xs font-bold text-danger">No offer within the urgent time limit</div>}
+          <div className="text-xs text-text-muted">Source: {job.source ?? "not recorded"}</div>
           {job.budgetPKR != null && <div className="text-text-muted">Budget: PKR {job.budgetPKR.toLocaleString()}</div>}
         </div>
         <div className="sm:col-span-2">
@@ -62,8 +83,32 @@ export default async function AdminJobDetailPage({ params }: { params: Promise<{
         </div>
         <div className="sm:col-span-2">
           <div className="text-xs uppercase tracking-wide text-text-muted">Description</div>
-          <div className="whitespace-pre-wrap">{job.description}</div>
+          <div className="whitespace-pre-wrap">{job.description || <span className="text-text-muted">(no text - see the voice note / photos)</span>}</div>
         </div>
+        {extras.voiceNote && (
+          <div className="sm:col-span-2">
+            <div className="text-xs uppercase tracking-wide text-text-muted">Voice note{extras.voiceNote.seconds ? ` (${extras.voiceNote.seconds} s)` : ""}</div>
+            {/* preload="none": nothing is downloaded until the admin presses play. The link expires after an hour. */}
+            <audio controls preload="none" src={extras.voiceNote.url} className="mt-1 w-full max-w-md" />
+          </div>
+        )}
+        {job.photos.length > 0 && (
+          <div className="sm:col-span-2 flex flex-wrap gap-2">
+            {job.photos.map((p) => (
+              <a key={p} href={p} target="_blank" rel="noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p} alt="" className="h-24 w-24 rounded-[10px] object-cover" />
+              </a>
+            ))}
+          </div>
+        )}
+        {adminPosted && customerWa && (
+          <div className="sm:col-span-2">
+            <a href={`https://wa.me/${customerWa}?text=${encodeURIComponent(trackText)}`} target="_blank" rel="noreferrer" className="inline-block rounded-[10px] border border-secondary/40 bg-secondary/10 px-4 py-2 text-sm font-bold text-secondary">
+              Send the customer the app / tracking link on WhatsApp
+            </a>
+          </div>
+        )}
       </div>
 
       {job.booking && (
@@ -82,7 +127,9 @@ export default async function AdminJobDetailPage({ params }: { params: Promise<{
           <div key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border-subtle bg-bg-elevated p-4">
             <div>
               <div className="font-bold">
-                {b.provider.displayName || b.user.name} {b.provider.isVerified && <span className="text-xs text-secondary">verified</span>}
+                {b.provider.displayName || b.user.name} {b.provider.isVerified && <span className="text-xs text-secondary">verified</span>}{" "}
+                {b.provider.policeVerifiedAt && <span className="text-xs text-secondary">· police verified</span>}
+                {b.urgentChargeIncluded && <span className="ml-1 rounded-full border border-danger/30 px-2 text-[10px] font-bold text-danger">urgent charge included</span>}
               </div>
               <div className="text-xs text-text-muted">
                 {b.provider.ratingCount > 0 ? `${b.provider.ratingAvg.toFixed(1)} stars (${b.provider.ratingCount})` : "No ratings yet"} · {b.provider.jobsCompleted} jobs done ·{" "}

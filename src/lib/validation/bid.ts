@@ -10,6 +10,8 @@ export const upsertBidSchema = z.object({
   estimatedPartsNote: z.string().trim().max(300).optional(),
   // Charged only if the customer refuses a higher price at the home; 0 = free visit. The range is checked per market.
   visitChargePKR: z.number().int().min(0).max(1000000).optional(),
+  // "Urgent charge included" (urgent jobs): only explains a higher offer to the customer. No automatic surcharge.
+  urgentChargeIncluded: z.boolean().optional(),
 });
 
 export const DECLINE_REASONS = ["Too expensive", "ETA too long", "Low rating", "Other"] as const;

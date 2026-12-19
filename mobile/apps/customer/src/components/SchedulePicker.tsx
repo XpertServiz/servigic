@@ -2,7 +2,7 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors } from "../lib/theme";
-import { useI18n } from "../lib/i18n";
+import { intlLocale, useI18n } from "../lib/i18n";
 import { bookableDays, dayPart, flexibleFor, sameDay, slotsFor, timeLabel, windowText, type DayPart } from "../lib/scheduleSlots";
 
 export type ScheduleValue = { scheduledAt: string; scheduledWindowMins: number };
@@ -15,7 +15,7 @@ const PARTS: { key: DayPart; icon: string }[] = [
 
 export function SchedulePicker({ value, onChange }: { value: ScheduleValue | null; onChange: (v: ScheduleValue | null) => void }) {
   const { t, lang } = useI18n();
-  const locale = lang;
+  const locale = intlLocale(lang);
   const days = useMemo(() => bookableDays(), []);
   const [day, setDay] = useState<Date | null>(value ? new Date(value.scheduledAt) : null);
   const slots = useMemo(() => (day ? slotsFor(day) : []), [day]);

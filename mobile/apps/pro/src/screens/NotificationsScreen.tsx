@@ -29,7 +29,9 @@ function openLink(linkUrl: string | null) {
   if (!linkUrl) return;
   const job = linkUrl.match(/\/jobs\/([^/?#]+)/);
   const booking = linkUrl.match(/\/bookings\/([^/?#]+)/);
-  if (booking) navigateRoot("Main", { screen: "JobsTab", params: { screen: "BookingDetail", params: { bookingId: booking[1] } } });
+  const claim = linkUrl.match(/\/guarantee\/([^/?#]+)/);
+  if (claim) navigateRoot("Main", { screen: "JobsTab", params: { screen: "Guarantee", params: { claimId: claim[1] } } });
+  else if (booking) navigateRoot("Main", { screen: "JobsTab", params: { screen: "BookingDetail", params: { bookingId: booking[1] } } });
   else if (job) navigateRoot("Main", { screen: "JobsTab", params: { screen: "JobDetail", params: { jobId: job[1] } } });
 }
 

@@ -8,6 +8,8 @@ import { getMarkets } from "@/lib/marketConfig";
 import { proServesJob, radiusLimitsFor } from "@/lib/dispatch";
 import { getTxCurrencyForCity } from "@/lib/txCurrency";
 import { priceGuideFor } from "@/lib/priceGuide";
+import { fairPriceFor } from "@/lib/fairPrice";
+import { jobExtras } from "@/lib/jobView";
 import { typicalVisitCharge, visitRangeFor } from "@/lib/visitCharge";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -70,6 +72,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       budgetPKR: job.budgetPKR,
       currency: await getTxCurrencyForCity(job.city),
       guide: await priceGuideFor(job.categoryId, job.city).catch(() => null),
+      // Fair price guide (FEATURE_PRICE_GUIDE): the usual range here. A guide only, never a limit.
+      fairPrice: await fairPriceFor(job.categoryId, job.subServiceId, job.city).catch(() => null),
+      ...(await jobExtras(job)),
       // Visit charge for the bid: the allowed range here, the usual charge for this service and city (null = not enough
       // bids yet) and how far the job is from the pro's base, so he can price the trip.
       visit: {

@@ -1,3 +1,4 @@
+import { makePrivate, signedUrl } from "@/lib/privateFiles";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -16,7 +17,8 @@ export async function GET() {
     prisma.providerDocument.findMany({ where: { providerId: profile.id, status: { not: "SUPERSEDED" } }, orderBy: [{ type: "asc" }, { submittedAt: "desc" }] }),
   ]);
   return NextResponse.json({
-    documents: docs.map((d) => ({ id: d.id, type: d.type, label: d.label, fileUrl: d.fileUrl, expiresAt: d.expiresAt, status: viewStatus(d, alertDays), rejectReason: d.rejectReason, submittedAt: d.submittedAt, mandatory: mandatory.includes(d.type) })),
+    // Files are private: the pro gets a signed link to his own document that expires after an hour.
+    documents: await Promise.all(docs.map(async (d) => ({ id: d.id, type: d.type, label: d.label, fileUrl: (await signedUrl(d.fileUrl)) ?? d.fileUrl, expiresAt: d.expiresAt, status: viewStatus(d, alertDays), rejectReason: d.rejectReason, submittedAt: d.submittedAt, mandatory: mandatory.includes(d.type) }))),
     blocked: profile.documentsBlockedAt ? { since: profile.documentsBlockedAt, reason: profile.documentsBlockedReason } : null,
     reviewHours: "24-48",
   });
@@ -40,5 +42,7 @@ export async function POST(req: Request) {
   const pending = await prisma.providerDocument.count({ where: { providerId: profile.id, status: "PENDING" } });
   if (pending >= 5) return NextResponse.json({ error: "You already have 5 documents waiting for review. Please wait for the team to check them." }, { status: 429 });
   const doc = await submitDocument(profile.id, auth.session.user.id, { ...parsed.data, expiresAt: parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : null });
+  // ID cards, police certificates, licences: private files (staff see them through the logged proxy).
+  await makePrivate([doc.fileUrl]).catch(() => false);
   return NextResponse.json({ ok: true, id: doc.id, reviewHours: "24-48" });
 }

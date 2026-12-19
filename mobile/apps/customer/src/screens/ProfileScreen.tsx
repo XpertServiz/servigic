@@ -12,7 +12,7 @@ import { colors } from "../lib/theme";
 import { LANGUAGES, useI18n } from "../lib/i18n";
 import { navigateRoot } from "../navigation/ref";
 import { ReferralCard } from "../components/ReferralCard";
-import { SupportRow } from "../components/AppNotices";
+import { SupportRow, WhatsAppBookRow } from "../components/AppNotices";
 
 function requestAccountDeletion(phone?: string) {
   const body = `Registered phone number/email:\n${phone ?? ""}\nAccount type (Customer/Pro): Customer\n`;
@@ -42,6 +42,7 @@ export default function ProfileScreen() {
 
       <ReferralCard />
 
+      <WhatsAppBookRow rowStyle={styles.row} textStyle={styles.rowText} />
       <SupportRow rowStyle={styles.row} textStyle={styles.rowText} />
 
       <Pressable onPress={() => navigateRoot("Language")} style={styles.row}>

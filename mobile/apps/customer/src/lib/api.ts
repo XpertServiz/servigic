@@ -73,7 +73,7 @@ export function getPublicTrades(country?: string, city?: string) {
 // ─── Language ───
 // Public (works before login): which language to *suggest* for this country.
 export function getMarket() {
-  return request<{ country: string; countryName: string; suggestedLocale: string; chatLanguage?: string; hero?: string | null }>("/api/mobile/market");
+  return request<{ country: string; countryName: string; suggestedLocale: string; appDefaultLocale?: string | null; chatLanguage?: string; hero?: string | null }>("/api/mobile/market");
 }
 
 // Persists the chosen language on the user's account.
@@ -199,6 +199,7 @@ export type MarketConfig = {
     storeUrls: { pro: string | null; customer: string | null };
     supportWhatsapp: string | null;
     minTopUpPKR: number;
+    features?: AppFeatures;
   };
   // The country's words in every app language (ID document, police document, payout methods, payment methods).
   docs?: Record<"id" | "police" | "payout" | "pay", Record<string, string>>;
@@ -571,4 +572,88 @@ export type VisitInfo = { status: string; chargePKR: number; bidPricePKR: number
 export type VisitAction = { action: "ASK"; pricePKR: number; note?: string } | { action: "ACCEPT" | "REFUSE" | "PRO_RECEIVED" | "CONFIRM_PAID" | "NOT_PAID" };
 export function visitAction(bookingId: string, body: VisitAction) {
   return request<{ ok: true; status?: string }>(`/api/mobile/bookings/${bookingId}/visit`, { method: "POST", body: JSON.stringify(body) });
+}
+
+// ─── New features (each switched on/off on the server; see app.features in the market config) ───
+export type AppFeatures = {
+  guarantee: { days: number; proHours: number } | null;
+  verifiedBadges: boolean;
+  priceGuide: boolean;
+  whatsappBooking: string | null;
+  voiceProblem: boolean;
+  romanUrdu: boolean;
+  urgentBooking: boolean;
+};
+export type ProBadges = { verified: boolean; police: boolean } | null;
+export type FairRange = { min: number; max: number; source: "manual" | "auto"; city: string };
+export type VoiceNote = { url: string; seconds: number | null } | null;
+export type Slot = "MORNING" | "AFTERNOON" | "EVENING" | "NIGHT";
+
+/** The usual price range for a service in a city (fair price guide). null when there is none. */
+export function getFairPrice(categoryId: string, city: string, subServiceId?: string | null) {
+  const q = `categoryId=${encodeURIComponent(categoryId)}&city=${encodeURIComponent(city)}${subServiceId ? `&subServiceId=${encodeURIComponent(subServiceId)}` : ""}`;
+  return request<{ range: FairRange | null }>(`/api/market/fair-price?${q}`);
+}
+
+export type GuaranteeClaim = {
+  id: string;
+  status: "open" | "pro_accepted" | "rework_done" | "reassigned" | "rejected" | "closed";
+  note: string;
+  photos: string[];
+  voiceUrl: string | null;
+  voiceSeconds: number | null;
+  respondBy: string;
+  needsAdmin: boolean;
+  declined: boolean;
+  reassigned: boolean;
+  partsPKR: number | null;
+  partsNote: string | null;
+  partsStatus: "PENDING" | "APPROVED" | "DECLINED" | null;
+  rejectReason: string | null;
+  createdAt: string;
+};
+export type GuaranteeInfo = { days: number; until: string | null; canClaim: boolean; claim: GuaranteeClaim | null } | null;
+export type GuaranteeJob = {
+  bookingId: string;
+  title: string;
+  description: string;
+  areaLabel: string;
+  originalPricePKR: number;
+  exactAddress: string | null;
+  lat: number | null;
+  lng: number | null;
+  customerName: string | null;
+  customerPhone: string | null;
+};
+export type GuaranteeActionBody =
+  | { action: "ACCEPT" | "DONE" | "PARTS_APPROVE" | "PARTS_DECLINE" | "CONFIRM_FIXED" | "NOT_FIXED" }
+  | { action: "DECLINE"; reason?: string }
+  | { action: "PARTS"; partsPKR: number; partsNote?: string };
+export function getGuaranteeClaim(claimId: string) {
+  return request<{ claim: GuaranteeClaim; job: GuaranteeJob; role: "pro" | "customer" }>(`/api/mobile/guarantee/${claimId}`);
+}
+export function guaranteeAction(claimId: string, body: GuaranteeActionBody) {
+  return request<{ claim: GuaranteeClaim }>(`/api/mobile/guarantee/${claimId}`, { method: "POST", body: JSON.stringify(body) });
+}
+
+/** Customer: "the problem came back" on a completed job (one claim per job). */
+export function claimGuarantee(bookingId: string, body: { note: string; photos: string[]; voiceUrl?: string; voiceSeconds?: number }) {
+  return request<{ claim: GuaranteeClaim }>(`/api/mobile/bookings/${bookingId}/guarantee`, { method: "POST", body: JSON.stringify(body) });
+}
+
+/** Voice note (m4a, max 60 s / ~1 MB). Returns the stored address to send with the job or claim. */
+export async function uploadVoice(fileUri: string): Promise<string> {
+  const result = await FileSystem.uploadAsync(`${apiBaseUrl}/api/mobile/upload/voice`, fileUri, {
+    httpMethod: "POST",
+    uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+    fieldName: "file",
+    mimeType: "audio/mp4",
+    headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
+  });
+  let data: { url?: string; error?: string } = {};
+  try {
+    data = JSON.parse(result.body);
+  } catch {}
+  if (result.status < 200 || result.status >= 300 || !data.url) throw new ApiError(data.error ?? `Upload failed (${result.status})`, result.status);
+  return data.url;
 }

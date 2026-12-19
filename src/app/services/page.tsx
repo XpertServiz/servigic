@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { WhatsAppBook } from "@/components/landing/WhatsAppBook";
 import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { getCategoryList } from "@/lib/publicData";
@@ -144,6 +145,7 @@ export default async function ServicesIndexPage() {
           </Reveal>
         </section>
       </main>
+      <WhatsAppBook />
       <Footer />
     </>
   );

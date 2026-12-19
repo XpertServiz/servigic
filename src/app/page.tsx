@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { WhatsAppBook } from "@/components/landing/WhatsAppBook";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
@@ -134,6 +135,7 @@ export default async function LandingPage() {
         <Faq />
         <FinalCta />
       </main>
+      <WhatsAppBook />
       <Footer />
       <WhatsappFab number={whatsappNumber} />
     </>

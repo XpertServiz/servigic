@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { hoursSince, isAwaitingReview, VERIFICATION_SLA_HOURS } from "@/lib/staff";
 import { ReviewCard, type ReviewItem } from "./ReviewCard";
+import { kycUrl } from "@/lib/kycFiles";
 
 // Pro verification queue (OCR-assisted manual review). Open to ADMIN and to
 // SUPPORT reviewers. The ID fields are read off the photo on the Pro's phone
@@ -21,11 +22,12 @@ export default async function VerificationQueuePage() {
       name: p.user.name,
       phone: p.user.phone,
       city: p.user.city,
-      cnicUrl: p.cnicUrl as string,
-      cnicBackUrl: p.cnicBackUrl,
+      // Images go through the logged staff-only proxy, never the stored address.
+      cnicUrl: kycUrl(p.id, "cnic"),
+      cnicBackUrl: p.cnicBackUrl ? kycUrl(p.id, "cnicBack") : null,
       trades: p.tradeRequests.map((t) => t.trade.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase())),
-      selfieUrl: p.selfieUrl as string,
-      policeCertUrl: p.policeCertUrl,
+      selfieUrl: kycUrl(p.id, "selfie"),
+      policeCertUrl: p.policeCertUrl ? kycUrl(p.id, "police") : null,
       ocr: (p.cnicOcr as ReviewItem["ocr"]) ?? null,
       hoursWaiting,
       overdue: hoursWaiting >= VERIFICATION_SLA_HOURS,

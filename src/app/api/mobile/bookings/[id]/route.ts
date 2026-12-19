@@ -7,6 +7,8 @@ import { getPaymentMode } from "@/lib/featureFlags";
 import { computeRevealStage } from "@/lib/reveal";
 import { cancelFeeRates, feeFor } from "@/lib/cancelFee";
 import { visitView } from "@/lib/visitCharge";
+import { claimView, guaranteeWindow } from "@/lib/guarantee";
+import { guaranteeOn, proVerificationOn } from "@/lib/features";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireRole("CUSTOMER", "PROVIDER");
@@ -26,6 +28,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       review: true,
       customerReview: true,
       visitCharge: true,
+      guaranteeClaim: true,
     },
   });
 
@@ -83,6 +86,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       // recognises him at the door. Plus his verification level and rating.
       proPhotoUrl: unlocked && isCustomer ? booking.providerProfile.selfieUrl : null,
       proVerificationLevel: isCustomer ? booking.providerProfile.verificationLevel : null,
+      // Badges (FEATURE_PRO_VERIFICATION): "Verified" = ID + selfie approved, "Police verified" = police certificate approved.
+      proBadges: isCustomer && proVerificationOn() ? { verified: booking.providerProfile.isVerified, police: Boolean(booking.providerProfile.policeVerifiedAt) } : null,
+      // Servigic Guarantee (FEATURE_GUARANTEE): the period, whether "the problem came back" can be reported now, and the claim.
+      guarantee: guaranteeOn() ? { ...guaranteeWindow(booking, Boolean(booking.guaranteeClaim)), claim: await claimView(booking.guaranteeClaim) } : null,
       proRating: isCustomer ? { avg: booking.providerProfile.ratingAvg, count: booking.providerProfile.ratingCount } : null,
       hasReview: isCustomer ? Boolean(booking.review) : Boolean(booking.customerReview),
       revealStage,

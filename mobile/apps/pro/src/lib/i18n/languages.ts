@@ -4,6 +4,7 @@
 // Shared verbatim by apps/customer and apps/pro.
 export const LANGUAGES = [
   { code: "en", native: "English", english: "English", rtl: false },
+  { code: "ur-Latn", native: "Roman Urdu", english: "Roman Urdu", rtl: false },
   { code: "ur", native: "اردو", english: "Urdu", rtl: true },
   { code: "ar", native: "العربية", english: "Arabic", rtl: true },
   { code: "de", native: "Deutsch", english: "German", rtl: false },
@@ -22,4 +23,9 @@ export function isLangCode(value: unknown): value is LangCode {
 
 export function isRtlLang(code: LangCode): boolean {
   return LANGUAGES.find((l) => l.code === code)?.rtl ?? false;
+}
+
+/** Locale for Intl (dates, plurals): Roman Urdu is written in Latin letters, so it formats like English in Pakistan. */
+export function intlLocale(code: string): string {
+  return code === "ur-Latn" ? "en-PK" : code;
 }

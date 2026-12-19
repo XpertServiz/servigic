@@ -5,12 +5,15 @@ import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { JobsStackParamList } from "../navigation/RootNavigator";
 import * as api from "../lib/api";
+import { VoicePlayer } from "../components/VoicePlayer";
+import { JobWhenTag } from "../components/JobTags";
+import { FairPriceLine } from "../components/FairPriceLine";
 import { Button, Card, Field } from "../components/ui";
 import { PriceText, Chip, haptic } from "../components/ds";
 import { sound } from "../lib/sound";
 import { colors } from "../lib/theme";
 import { enumLabel } from "../lib/status";
-import { useI18n } from "../lib/i18n";
+import { intlLocale, useI18n } from "../lib/i18n";
 import { windowText } from "../lib/scheduleSlots";
 
 type Props = NativeStackScreenProps<JobsStackParamList, "JobDetail">;
@@ -48,6 +51,8 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const [partsNote, setPartsNote] = useState("");
   // Visit charge: charged only if the customer refuses a higher price at the home (0 = free visit).
   const [visitCharge, setVisitCharge] = useState(0);
+  // Urgent job: the pro may say the price includes an urgent charge (shown to the customer; nothing is added automatically).
+  const [urgentCharge, setUrgentCharge] = useState(false);
   const [busy, setBusy] = useState(false);
   const [winHint, setWinHint] = useState<{ winProbability: number; isHeuristic: boolean } | null>(null);
   const [online, setOnlineState] = useState(true);
@@ -87,6 +92,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         setEta(String((data.myBid as { etaMinutes: number }).etaMinutes));
         setPartsNote((data.myBid as { estimatedPartsNote?: string | null }).estimatedPartsNote ?? "");
         setVisitCharge((data.myBid as { visitChargePKR?: number }).visitChargePKR ?? 0);
+        setUrgentCharge(Boolean((data.myBid as { urgentChargeIncluded?: boolean }).urgentChargeIncluded));
       }
     });
   }, [jobId, navigation]);
@@ -109,6 +115,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
 
   const visitRules = (job?.visit as VisitRules | undefined) ?? null;
 
+  const isUrgent = Boolean(job && ((job as { bookingType?: string }).bookingType === "urgent" || job.urgency === "EMERGENCY"));
   async function submitBid() {
     const isFirstSubmit = !myBid;
     setBusy(true);
@@ -120,6 +127,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         message: message || undefined,
         estimatedPartsNote: partsNote || undefined,
         ...(visitRules && visitRules.max > 0 ? { visitChargePKR: visitCharge } : {}),
+        ...(isUrgent ? { urgentChargeIncluded: urgentCharge } : {}),
       });
       haptic.success();
       sound.bidSent();
@@ -177,12 +185,23 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const diffPct = offer > 0 && price > 0 ? Math.round(((price - offer) / offer) * 100) : 0;
   const visitStep = visitRules && visitRules.max >= 1000 ? 100 : 50;
   const hint = visitRules && visitRules.max > 0 ? visitHint(visitCharge, visitRules) : null;
+  const extras = job as { bookingType?: string | null; preferredDate?: string | null; preferredSlot?: string | null; voiceNote?: api.VoiceNote; fairPrice?: api.FairRange | null };
   const hintColor = hint === "high" ? colors.dangerSoft : hint === "fair" ? colors.accent : colors.success;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 18, paddingBottom: 40 + insets.bottom }}>
       <Text style={{ color: colors.text, fontSize: 22, fontWeight: "800" }}>{job.title as string}</Text>
-      <Text style={{ color: colors.textSecondary, marginTop: 8, lineHeight: 20 }}>{job.description as string}</Text>
+      {!!job.description && <Text style={{ color: colors.textSecondary, marginTop: 8, lineHeight: 20 }}>{job.description as string}</Text>}
+      {extras.voiceNote && (
+        <View style={{ marginTop: 10 }}>
+          <VoicePlayer url={extras.voiceNote.url} seconds={extras.voiceNote.seconds} />
+        </View>
+      )}
+      {(extras.bookingType === "urgent" || extras.preferredSlot) && (
+        <View style={{ marginTop: 10 }}>
+          <JobWhenTag bookingType={extras.bookingType} preferredDate={extras.preferredDate} preferredSlot={extras.preferredSlot} />
+        </View>
+      )}
       <Text style={{ color: colors.textMuted, marginTop: 10, fontSize: 13 }}>
         {job.customerFirstName as string} · {job.distanceBand as string} · {job.areaLabel as string}
       </Text>
@@ -209,7 +228,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       )}
       {job.urgency === "SCHEDULED" && typeof job.scheduledAt === "string" && (
         <View style={{ marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.accentBorder, backgroundColor: colors.accentTint }}>
-          <Text style={{ color: colors.accent, fontWeight: "800" }}>{"🗓 " + t("schedule.scheduledFor", { when: windowText(job.scheduledAt, job.scheduledWindowMins as number | null, lang) })}</Text>
+          <Text style={{ color: colors.accent, fontWeight: "800" }}>{"🗓 " + t("schedule.scheduledFor", { when: windowText(job.scheduledAt, job.scheduledWindowMins as number | null, intlLocale(lang)) })}</Text>
         </View>
       )}
 
@@ -261,6 +280,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
           )}
           <Text style={{ color: colors.text, fontWeight: "700", marginBottom: 14 }}>{myBid ? t("bid.edit") : t("bid.submit")}</Text>
 
+          <FairPriceLine range={extras.fairPrice} />
           <Text style={styles.label}>{t("bid.price")}</Text>
           <View style={styles.stepperRow}>
             <Pressable onPress={() => setPrice((p) => Math.max(step, p - step))} style={styles.stepperBtn}>
@@ -330,6 +350,15 @@ export default function JobDetailScreen({ route, navigation }: Props) {
             <Text style={{ color: colors.accent, fontWeight: "700", marginBottom: 10 }}>
               💡 {t("bid.winHint", { pct: Math.round(winHint.winProbability * 100) })} {winHint.isHeuristic ? t("bid.estimate") : ""}
             </Text>
+          )}
+          {isUrgent && (
+            <Pressable onPress={() => setUrgentCharge((v) => !v)} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start", marginBottom: 14 }} accessibilityRole="checkbox" accessibilityState={{ checked: urgentCharge }}>
+              <Text style={{ fontSize: 18, color: urgentCharge ? colors.danger : colors.textMuted }}>{urgentCharge ? "☑" : "☐"}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontWeight: "700" }}>⚡ {t("booking.urgentCharge")}</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 11.5, marginTop: 2, lineHeight: 16 }}>{t("booking.urgentChargeHint")}</Text>
+              </View>
+            </Pressable>
           )}
           <Field label={t("bid.partsLabel")} value={partsNote} onChangeText={setPartsNote} placeholder={t("bid.partsPlaceholder")} />
           <Text style={{ color: colors.textFainter, fontSize: 11, marginTop: -10, marginBottom: 14 }}>{t("bid.partsNote")}</Text>

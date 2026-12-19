@@ -8,7 +8,25 @@ import { colors } from "../lib/theme";
 import { Button } from "./ui";
 
 export function LanguageSuggestion() {
-  const { suggestion, lang, setLanguage, dismissSuggestion } = useI18n();
+  const { suggestion, lang, setLanguage, dismissSuggestion, firstPick } = useI18n();
+  if (firstPick) {
+    // First launch in Pakistan: "Zabaan select karein / Select language / زبان منتخب کریں" (Roman Urdu is pre-selected).
+    const options = (["ur-Latn", "en", "ur"] as const).map((c) => LANGUAGES.find((l) => l.code === c)!);
+    return (
+      <Modal transparent animationType="fade" visible onRequestClose={() => setLanguage(lang)}>
+        <View style={styles.backdrop}>
+          <View style={styles.card}>
+            <Text style={styles.title}>{"Zabaan select karein\nSelect language\nزبان منتخب کریں"}</Text>
+            <View style={{ gap: 10, marginTop: 18 }}>
+              {options.map((o) => (
+                <Button key={o.code} title={o.native} variant={o.code === lang ? undefined : "ghost"} onPress={() => setLanguage(o.code)} />
+              ))}
+            </View>
+          </View>
+        </View>
+      </Modal>
+    );
+  }
   if (!suggestion) return null;
   const target = LANGUAGES.find((l) => l.code === suggestion);
   const current = LANGUAGES.find((l) => l.code === lang);

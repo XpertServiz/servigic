@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { WhatsAppBook } from "@/components/landing/WhatsAppBook";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getCategoryBySlug } from "@/lib/publicData";
@@ -176,6 +177,7 @@ export default async function ServiceCityPage({ params }: { params: Promise<{ ca
           </div>
         </section>
       </main>
+      <WhatsAppBook service={service} area={cityName} />
       <Footer />
     </>
   );

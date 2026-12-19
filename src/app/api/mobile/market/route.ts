@@ -4,6 +4,7 @@ import { authHeroFor } from "@/lib/authHero";
 import { detectMarket } from "@/lib/geoDetect";
 import { SUPPORTED_LOCALES, DEFAULT_LOCALE } from "@/i18n/request";
 import { localeForCountry } from "@/i18n/locales";
+import { romanUrduOn } from "@/lib/features";
 
 // Public (called before login, on first launch): tells the mobile app which
 // language to *suggest*. Same geo-header detection the web landing page uses
@@ -21,6 +22,9 @@ export async function GET() {
     country: market.country,
     countryName: market.countryName,
     suggestedLocale,
+    // FEATURE_ROMAN_URDU: new users in Pakistan start in Roman Urdu ("ur-Latn") and see the 3-language picker once.
+    // Users who already chose a language keep it (the app only applies this when nothing was chosen on the device).
+    appDefaultLocale: romanUrduOn() && market.country === "PK" ? "ur-Latn" : null,
     // The assistant (chatbot) opens in the language of the user's country: Arabic in Saudi Arabia, Urdu in Pakistan, ...
     chatLanguage: localeForCountry(market.country),
     // Sign-in picture (static file in /auth-heroes) and the two languages the chip shows.

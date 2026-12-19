@@ -30,6 +30,10 @@ const VIDEO_MAX_BYTES = 32 * 1024 * 1024;
 const VIDEO_MAX_SECONDS = 30;
 const mb = (b: number) => Math.round((b / (1024 * 1024)) * 10) / 10;
 import { SchedulePicker, type ScheduleValue } from "../components/SchedulePicker";
+import { VoiceRecorder, type VoiceValue } from "../components/VoiceRecorder";
+import { BookingTypePicker, bookingPayload, type BookingTypeValue } from "../components/BookingTypePicker";
+import { FairPriceLine } from "../components/FairPriceLine";
+import { useFeatures } from "../components/AppNotices";
 
 type Props = NativeStackScreenProps<HomeStackParamList, "PostJob">;
 type Category = Awaited<ReturnType<typeof api.getCategories>>["categories"][number];
@@ -42,6 +46,11 @@ export default function PostJobScreen({ navigation, route }: Props) {
   const [categoryId, setCategoryId] = useState(route.params?.categoryId ?? "");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  // New features (switched on from the server): voice note, Normal/Urgent booking, fair price guide, guarantee line.
+  const features = useFeatures();
+  const [voice, setVoice] = useState<VoiceValue>(null);
+  const [bookingType, setBookingType] = useState<BookingTypeValue>(route.params?.urgency === "EMERGENCY" ? { type: "urgent" } : { type: "normal", day: null, slot: null });
+  const [fairRange, setFairRange] = useState<api.FairRange | null>(null);
   const [urgency, setUrgency] = useState<Urgency>(route.params?.urgency ?? "TODAY");
   // Car towing / roadside help is urgent by default (the customer can still change it).
   const urgencyChosen = React.useRef(Boolean(route.params?.urgency));
@@ -242,6 +251,21 @@ export default function PostJobScreen({ navigation, route }: Props) {
     ]);
   }
 
+  // Fair price guide for the chosen service in the customer's city (cached on the server: no cost per view).
+  useEffect(() => {
+    if (!features?.priceGuide || !categoryId) return setFairRange(null);
+    let alive = true;
+    api.getFairPrice(categoryId, userCity ?? "Karachi").then((r) => alive && setFairRange(r.range)).catch(() => alive && setFairRange(null));
+    return () => {
+      alive = false;
+    };
+  }, [features?.priceGuide, categoryId, userCity]);
+
+  const useNewBooking = Boolean(features?.urgentBooking);
+  const newBooking = useNewBooking ? bookingPayload(bookingType) : null;
+  // A job needs at least one of: a description, a voice note, a photo (the description alone needs 10+ characters).
+  const hasProblem = description.trim().length >= 10 || Boolean(voice) || photos.length > 0;
+
   async function submit(allowDuplicate = false) {
     setError(null);
     setSubmitting(true);
@@ -249,11 +273,11 @@ export default function PostJobScreen({ navigation, route }: Props) {
       const { job } = await api.createJob({
         categoryId,
         title,
-        description,
+        description: description.trim(),
         photos,
         ...(video ? { videoUrl: video.url } : {}),
-        urgency,
-        ...(urgency === "SCHEDULED" && schedule ? schedule : {}),
+        ...(voice ? { voiceNoteUrl: voice.url, voiceNoteSeconds: voice.seconds } : {}),
+        ...(useNewBooking && newBooking ? newBooking : { urgency, ...(urgency === "SCHEDULED" && schedule ? schedule : {}) }),
         city: userCity ?? "Karachi",
         ...(Number(offer) > 0 ? { budgetPKR: Number(offer) } : {}),
         areaLabel,
@@ -299,7 +323,10 @@ export default function PostJobScreen({ navigation, route }: Props) {
   const available = categories.filter((c) => c.available);
   const selectedTrade = categories.find((c) => c.id === categoryId)?.trade;
   React.useEffect(() => {
-    if (selectedTrade === "TOWING" && !urgencyChosen.current) setUrgency("EMERGENCY");
+    if (selectedTrade === "TOWING" && !urgencyChosen.current) {
+      setUrgency("EMERGENCY");
+      setBookingType({ type: "urgent" });
+    }
   }, [selectedTrade]);
 
   if (!acceptingJobs) {
@@ -378,16 +405,30 @@ export default function PostJobScreen({ navigation, route }: Props) {
         <Text style={styles.mediaNote}>{t("post.mediaNote", { photo: mb(PHOTO_MAX_BYTES), video: mb(VIDEO_MAX_BYTES), seconds: VIDEO_MAX_SECONDS })}</Text>
 
         <Field label={t("post.jobTitle")} placeholder={t("post.titlePlaceholder")} value={title} onChangeText={setTitle} />
-        <Field label={t("post.description")} multiline numberOfLines={4} value={description} onChangeText={setDescription} />
+        {features?.voiceProblem && (
+          <View style={{ marginBottom: 14 }}>
+            <VoiceRecorder value={voice} onChange={setVoice} />
+          </View>
+        )}
+        <Field label={features?.voiceProblem ? t("post.descOptional") : t("post.description")} multiline numberOfLines={4} value={description} onChangeText={setDescription} />
+        {features?.voiceProblem && !hasProblem && description.length > 0 && <Text style={styles.mediaNote}>{t("post.needSomething")}</Text>}
+
+        <FairPriceLine range={fairRange} />
 
         {/* The customer's own price (like inDrive), right under the description so nobody misses it. */}
         <OfferField categoryId={categoryId} city={userCity} value={offer} onChange={setOffer} />
 
-        <Text style={styles.label}>{t("post.urgency")}</Text>
-        <View style={{ marginBottom: 18 }}>
-          <SegmentedControl options={urgencyOptions} value={urgency} onChange={(v) => { urgencyChosen.current = true; setUrgency(v); }} />
-        </View>
-        {urgency === "SCHEDULED" && <SchedulePicker value={schedule} onChange={setSchedule} />}
+        {useNewBooking ? (
+          <BookingTypePicker value={bookingType} onChange={setBookingType} />
+        ) : (
+          <>
+            <Text style={styles.label}>{t("post.urgency")}</Text>
+            <View style={{ marginBottom: 18 }}>
+              <SegmentedControl options={urgencyOptions} value={urgency} onChange={(v) => { urgencyChosen.current = true; setUrgency(v); }} />
+            </View>
+            {urgency === "SCHEDULED" && <SchedulePicker value={schedule} onChange={setSchedule} />}
+          </>
+        )}
 
         <AddressSearch
           country={country}
@@ -434,6 +475,7 @@ export default function PostJobScreen({ navigation, route }: Props) {
         </Pressable>
 
 
+        {features?.guarantee && <Text style={styles.guarantee}>🛡️ {t("guarantee.line", { days: features.guarantee.days })}</Text>}
         {error && <Text style={{ color: colors.dangerSoft, marginBottom: 12 }}>{error}</Text>}
       </ScrollView>
 
@@ -441,7 +483,18 @@ export default function PostJobScreen({ navigation, route }: Props) {
         <GradientButton
           title={submitting ? t("post.posting") : t("post.submit")}
           onPress={() => submit(false)}
-          disabled={submitting || uploading !== null || !title || !description || !areaLabel || !exactAddress || !categoryId || !pinSet || pinOutside || (urgency === "SCHEDULED" && !schedule)}
+          disabled={
+            submitting ||
+            uploading !== null ||
+            !title ||
+            !(features?.voiceProblem ? hasProblem : description) ||
+            !areaLabel ||
+            !exactAddress ||
+            !categoryId ||
+            !pinSet ||
+            pinOutside ||
+            (useNewBooking ? !newBooking : urgency === "SCHEDULED" && !schedule)
+          }
         />
       </View>
     </KeyboardAvoidingView>
@@ -461,6 +514,7 @@ const styles = StyleSheet.create({
   mediaHint: { color: colors.textMuted, fontSize: 10, marginTop: 2, textAlign: "center" },
   mapBox: { height: 190, borderRadius: 14, overflow: "hidden", borderWidth: 1, borderColor: colors.accentBorder, marginBottom: 6 },
   mapHint: { color: colors.textMuted, fontSize: 11.5, marginBottom: 16 },
+  guarantee: { color: colors.success, fontSize: 12.5, lineHeight: 18, marginBottom: 12, fontWeight: "600" },
   mediaNote: { color: colors.textFainter, fontSize: 11, lineHeight: 15, marginTop: -10, marginBottom: 16 },
   photoAdd: { width: 76, height: 76, borderRadius: 14, borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(245,166,35,0.35)", alignItems: "center", justifyContent: "center" },
 });

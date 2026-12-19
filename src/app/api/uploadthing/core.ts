@@ -30,6 +30,15 @@ export const ourFileRouter = {
       return { userId: metadata.userId, url: file.ufsUrl };
     }),
 
+  // Admin "Create job for customer" (e.g. photos the customer sent on WhatsApp): up to 3 photos.
+  adminJobPhotos: f({ image: { maxFileSize: "4MB", maxFileCount: 3 } })
+    .middleware(async () => {
+      const session = await auth();
+      if (!session?.user || session.user.role !== "ADMIN") throw new Error("Unauthorized");
+      return { userId: session.user.id };
+    })
+    .onUploadComplete(async ({ metadata, file }) => ({ userId: metadata.userId, url: file.ufsUrl })),
+
   // One short video of the problem (optional). See src/lib/mediaLimits.ts for the limits and why.
   jobVideo: f({ video: { maxFileSize: "32MB", maxFileCount: 1 } })
     .middleware(async () => {

@@ -3,6 +3,10 @@ import { encodeGeohash } from "@/lib/geo";
 import { dispatchJob } from "@/lib/dispatch";
 import type { z } from "zod";
 import type { createJobSchema } from "@/lib/validation/job";
+import { isOurFile } from "@/lib/privateFiles";
+import { urgentBookingOn, voiceProblemOn } from "@/lib/features";
+
+export type JobSource = "app" | "website" | "whatsapp" | "admin";
 
 const EMERGENCY_BIDDING_WINDOW_MIN = 30;
 const STANDARD_BIDDING_WINDOW_HOURS = 24;
@@ -12,7 +16,13 @@ export type NewJobInput = Omit<z.infer<typeof createJobSchema>, "allowDuplicate"
 // The one place a job is created and sent to pros. Used by the Customer-app route (POST /api/jobs) and by
 // the admin "post on behalf of a customer" route, so both go through exactly the same bidding window,
 // geohash and dispatch (market checks / caps stay with the callers).
-export async function createAndDispatchJob(customerId: string, data: NewJobInput, opts: { postedByAdminId?: string } = {}) {
+export async function createAndDispatchJob(customerId: string, data: NewJobInput, opts: { postedByAdminId?: string; source?: JobSource } = {}) {
+  // Voice note: only our own stored file, only while the feature is on. Normal/urgent: only while that feature is on.
+  const voice = voiceProblemOn() && isOurFile(data.voiceNoteUrl) ? { voiceNoteUrl: data.voiceNoteUrl, voiceNoteSeconds: data.voiceNoteSeconds ?? null } : {};
+  const booking =
+    urgentBookingOn() && data.bookingType
+      ? { bookingType: data.bookingType, preferredDate: data.bookingType === "normal" ? data.preferredDate : null, preferredSlot: data.bookingType === "normal" ? data.preferredSlot : null }
+      : {};
   let biddingClosesAt =
     data.urgency === "EMERGENCY"
       ? new Date(Date.now() + EMERGENCY_BIDDING_WINDOW_MIN * 60 * 1000)
@@ -45,6 +55,9 @@ export async function createAndDispatchJob(customerId: string, data: NewJobInput
       budgetPKR: data.budgetPKR,
       biddingClosesAt,
       postedByAdminId: opts.postedByAdminId,
+      source: opts.source ?? null,
+      ...voice,
+      ...booking,
     },
   });
 

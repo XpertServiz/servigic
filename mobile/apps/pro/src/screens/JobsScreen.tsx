@@ -12,6 +12,8 @@ import { RewardedBoostCard } from "../components/AdSlots";
 import { VerificationNotice } from "../components/VerificationNotice";
 import { colors } from "../lib/theme";
 import { enumLabel, tradeLabel } from "../lib/status";
+import { JobWhenTag } from "../components/JobTags";
+import { VoicePlayer } from "../components/VoicePlayer";
 import { useI18n } from "../lib/i18n";
 
 type Props = NativeStackScreenProps<JobsStackParamList, "Jobs">;
@@ -155,6 +157,12 @@ export default function JobsScreen({ navigation }: Props) {
                     <Badge label={enumLabel(td, "urgency", item.urgency)} tone={item.urgency === "EMERGENCY" ? "danger" : "accent"} />
                   )}
                 </View>
+                {(item.bookingType || item.voiceNote) && (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                    <JobWhenTag bookingType={item.bookingType} preferredDate={item.preferredDate} preferredSlot={item.preferredSlot} />
+                    {item.voiceNote && <VoicePlayer url={item.voiceNote.url} seconds={item.voiceNote.seconds} compact />}
+                  </View>
+                )}
                 {item.alreadyBid ? (
                   <View style={styles.bidSent}>
                     <Text style={styles.bidSentText}>{t("jobs.bidSent")}</Text>

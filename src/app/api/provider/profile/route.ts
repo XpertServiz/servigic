@@ -1,3 +1,4 @@
+import { makePrivate } from "@/lib/privateFiles";
 import { approveInitialTrades } from "@/lib/providerTrades";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -112,6 +113,15 @@ export async function PUT(req: Request) {
     const doc = await prisma.providerDocument.findFirst({ where: { providerId: profile.id, type: "ID", status: { not: "SUPERSEDED" } } });
     if (doc) await prisma.providerDocument.update({ where: { id: doc.id }, data: { expiresAt, fileUrl: cnicUrl, lastExpiryAlert: null } });
     else await prisma.providerDocument.create({ data: { providerId: profile.id, type: "ID", label: "Identity document", fileUrl: cnicUrl, status: profile.isVerified ? "APPROVED" : "PENDING", expiresAt } });
+  }
+
+  // ID card images and the police certificate are private files (only staff see them, through the logged proxy). The selfie
+  // stays as it is: it is also the profile photo customers see.
+  await makePrivate([cnicUrl, cnicBackUrl, policeCertUrl]).catch(() => false);
+  // A police certificate sent here waits in Admin > Pro documents; approving it gives the "Police verified" badge.
+  if (policeCertUrl && policeCertUrl !== existing?.policeCertUrl) {
+    const already = await prisma.providerDocument.findFirst({ where: { providerId: profile.id, type: "POLICE", fileUrl: policeCertUrl } });
+    if (!already) await prisma.providerDocument.create({ data: { providerId: profile.id, type: "POLICE", label: "Police certificate", fileUrl: policeCertUrl, status: "PENDING" } });
   }
 
   // Trades are requests: each new one waits for an admin to approve it (max per pro is an admin setting).

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { WhatsAppBook } from "@/components/landing/WhatsAppBook";
 import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { Navbar } from "@/components/landing/Navbar";
@@ -54,6 +55,7 @@ export default async function ProjectsPage() {
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <a href="#estimate" className="inline-flex min-h-[48px] items-center rounded-full bg-gradient-to-b from-[#ffc24a] to-accent px-7 font-semibold text-accent-foreground">{c.cta}</a>
               {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[48px] items-center rounded-full border border-accent px-7 font-semibold text-accent">{c.whatsapp}</a>}
+              <WhatsAppBook service="ghar ke bare kaam (renovation)" variant="inline" />
             </div>
             <ul className="mt-8 flex flex-wrap justify-center gap-2 text-sm text-text-muted">{c.trust.map((t) => <li key={t} className="rounded-full border border-border-subtle px-3 py-1.5">{t}</li>)}</ul>
           </div>

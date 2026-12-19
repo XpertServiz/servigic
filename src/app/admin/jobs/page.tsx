@@ -2,6 +2,11 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { haversineKm } from "@/lib/geo";
 import { ConciergeClient, type ConciergeJob } from "./ConciergeClient";
+import type { Prisma } from "@prisma/client";
+import { SLOT_LABELS, slotDayLabel } from "@/lib/dispatch";
+
+const SOURCES = ["app", "website", "whatsapp", "admin"] as const;
+const isUrgent = (j: { bookingType: string | null; urgency: string }) => j.bookingType === "urgent" || j.urgency === "EMERGENCY";
 
 const STATUS_COLORS: Record<string, string> = {
   OPEN: "text-accent border-accent/30 bg-accent/10",
@@ -57,13 +62,30 @@ async function getUnmatched(): Promise<ConciergeJob[]> {
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminJobsPage() {
+export default async function AdminJobsPage({ searchParams }: { searchParams: Promise<{ type?: string; source?: string; sort?: string }> }) {
+  const sp = await searchParams;
   const unmatched = await getUnmatched();
-  const jobs = await prisma.job.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 200,
-    include: { category: true, customer: { select: { name: true, city: true } }, _count: { select: { bids: true } } },
-  });
+  const where: Prisma.JobWhereInput = {
+    ...(sp.type === "urgent" ? { OR: [{ bookingType: "urgent" }, { urgency: "EMERGENCY" }] } : sp.type === "normal" ? { NOT: { OR: [{ bookingType: "urgent" }, { urgency: "EMERGENCY" }] } } : {}),
+    ...(sp.source === "unknown" ? { source: null } : sp.source && (SOURCES as readonly string[]).includes(sp.source) ? { source: sp.source } : {}),
+  };
+  const [rows, sourceCounts] = await Promise.all([
+    prisma.job.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      include: { category: true, customer: { select: { name: true, city: true } }, _count: { select: { bids: true } } },
+    }),
+    prisma.job.groupBy({ by: ["source"], _count: { _all: true } }),
+  ]);
+  // "Urgent first": urgent jobs on top, newest first inside each group.
+  const jobs = sp.sort === "urgent" ? [...rows].sort((a, b) => Number(isUrgent(b)) - Number(isUrgent(a))) : rows;
+  const count = (src: string | null) => sourceCounts.find((c) => c.source === src)?._count._all ?? 0;
+  const link = (patch: Record<string, string | undefined>) => {
+    const q = new URLSearchParams(Object.entries({ ...sp, ...patch }).filter(([, v]) => v) as [string, string][]).toString();
+    return `/admin/jobs${q ? `?${q}` : ""}`;
+  };
+  const chip = (active: boolean) => `rounded-full border px-3 py-1 text-xs font-bold ${active ? "border-accent bg-accent/15 text-accent" : "border-border-subtle text-text-muted hover:text-text"}`;
 
   return (
     <div>
@@ -82,6 +104,25 @@ export default async function AdminJobsPage() {
 
       <h2 className="mb-3 font-display text-xl font-bold">All jobs</h2>
 
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-text-muted">Where jobs come from:</span>
+        {SOURCES.map((src) => (
+          <Link key={src} href={link({ source: sp.source === src ? undefined : src })} className={chip(sp.source === src)}>
+            {src} · {count(src)}
+          </Link>
+        ))}
+        <Link href={link({ source: sp.source === "unknown" ? undefined : "unknown" })} className={chip(sp.source === "unknown")}>
+          before tracking · {count(null)}
+        </Link>
+      </div>
+      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-text-muted">Type:</span>
+        <Link href={link({ type: undefined })} className={chip(!sp.type)}>All</Link>
+        <Link href={link({ type: "urgent" })} className={chip(sp.type === "urgent")}>🚨 Urgent</Link>
+        <Link href={link({ type: "normal" })} className={chip(sp.type === "normal")}>Normal</Link>
+        <Link href={link({ sort: sp.sort === "urgent" ? undefined : "urgent" })} className={chip(sp.sort === "urgent")}>Urgent first</Link>
+      </div>
+
       <div className="overflow-x-auto rounded-[14px] border border-border-subtle">
         <table className="w-full min-w-[800px] text-sm">
           <thead className="bg-bg-elevated text-left text-xs uppercase tracking-wide text-text-muted">
@@ -89,6 +130,8 @@ export default async function AdminJobsPage() {
               <th className="p-4">Job</th>
               <th className="p-4">Customer</th>
               <th className="p-4">City</th>
+              <th className="p-4">When</th>
+              <th className="p-4">Source</th>
               <th className="p-4">Bids</th>
               <th className="p-4">Status</th>
             </tr>
@@ -102,9 +145,21 @@ export default async function AdminJobsPage() {
                     {j.title}
                   </Link>
                   {j.postedByAdminId && <span className="ml-2 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-bold text-accent">ADMIN</span>}
+                  {j.voiceNoteUrl && <span className="ml-2 text-xs" title="Has a voice note">🎙️</span>}
+                  {j.urgentNoOfferAt && j._count.bids === 0 && <span className="ml-2 rounded-full border border-danger/40 bg-danger/10 px-2 py-0.5 text-[10px] font-bold text-danger">NO OFFER YET</span>}
                 </td>
                 <td className="p-4 text-text-muted">{j.customer.name}</td>
                 <td className="p-4 text-text-muted">{j.city}</td>
+                <td className="p-4">
+                  {isUrgent(j) ? (
+                    <span className="rounded-full border border-danger/40 bg-danger/10 px-2 py-0.5 text-[10px] font-bold text-danger">URGENT</span>
+                  ) : j.preferredDate && j.preferredSlot ? (
+                    <span className="text-xs text-text-muted">{slotDayLabel(j.preferredDate)} · {SLOT_LABELS[j.preferredSlot] ?? j.preferredSlot}</span>
+                  ) : (
+                    <span className="text-xs text-text-muted">{j.urgency === "SCHEDULED" && j.scheduledAt ? j.scheduledAt.toLocaleString("en-GB", { timeZone: "Asia/Karachi", dateStyle: "medium", timeStyle: "short" }) : j.urgency.toLowerCase()}</span>
+                  )}
+                </td>
+                <td className="p-4 text-xs text-text-muted">{j.source ?? "—"}</td>
                 <td className="p-4 text-text-muted">{j._count.bids}</td>
                 <td className="p-4">
                   <span className={`rounded-full border px-2.5 py-1 text-xs font-bold ${STATUS_COLORS[j.status]}`}>
@@ -115,7 +170,7 @@ export default async function AdminJobsPage() {
             ))}
             {jobs.length === 0 && (
               <tr>
-                <td colSpan={5} className="p-6 text-center text-text-muted">
+                <td colSpan={7} className="p-6 text-center text-text-muted">
                   No jobs yet.
                 </td>
               </tr>

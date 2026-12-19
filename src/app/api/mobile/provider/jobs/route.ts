@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/requireRole";
 import { findJobsForProvider } from "@/lib/dispatch";
 import { getMarkets, marketForCity, marketForPoint, acceptsJobs, tradeEnabled } from "@/lib/marketConfig";
 import { loadAreas, matchAreaByPoint, matchAreaByText } from "@/lib/areas";
+import { jobExtras } from "@/lib/jobView";
 
 export async function GET() {
   const auth = await requireRole("PROVIDER");
@@ -37,7 +38,7 @@ export async function GET() {
     photoRequired: !profile.selfieUrl,
     // A mandatory document expired: no jobs or bids until the renewed one is approved.
     documentsBlocked: Boolean(profile.documentsBlockedAt),
-    jobs: jobs.map((job) => ({
+    jobs: await Promise.all(jobs.map(async (job) => ({
       id: job.id,
       title: job.title,
       areaLabel: job.areaLabel,
@@ -53,7 +54,9 @@ export async function GET() {
       categoryTrade: job.category.trade,
       categoryIcon: job.category.icon,
       alreadyBid: job.bids.length > 0,
-    })),
+      // Urgent badge / day + slot, and the voice note (a signed link; the app plays it only when the pro taps play).
+      ...(await jobExtras(job)),
+    }))),
     isOnline: profile.isOnline,
     boostedUntil: profile.visibilityBoostUntil,
     launchingSoon,

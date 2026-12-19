@@ -8,6 +8,7 @@ import { toE164, phoneVariants } from "@/lib/phone";
 import { checkJobAvailability } from "@/lib/marketConfig";
 import { cityCenter, parseLatLng } from "@/lib/cityCenters";
 import { createAndDispatchJob } from "@/lib/jobCreate";
+import { PREFERRED_SLOTS } from "@/lib/validation/job";
 
 // Post a job on behalf of a customer (admin concierge): the job is created and sent to matching pros by the
 // same code path as a job posted from the Customer app. The customer is found by phone number, or a
@@ -25,6 +26,13 @@ const schema = z.object({
   scheduledAt: z.string().datetime().optional(),
   description: z.string().trim().min(10, "Describe the job (at least 10 characters)").max(1000),
   budgetPKR: z.number().int().min(0).optional(),
+  // Where the request came from (a WhatsApp chat, or a phone call / anything else) and the photos the customer sent.
+  source: z.enum(["whatsapp", "admin"]).default("admin"),
+  photos: z.array(z.string().url()).max(3).default([]),
+  // Normal booking: a day and a part of the day (scheduledAt is the start of that part, in the admin's browser time).
+  preferredDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  preferredSlot: z.enum(PREFERRED_SLOTS).optional(),
+  scheduledWindowMins: z.number().int().min(30).max(24 * 60).optional(),
 });
 
 export async function POST(req: Request) {
@@ -90,9 +98,13 @@ export async function POST(req: Request) {
       subServiceId: d.subServiceId,
       title,
       description: d.description,
-      photos: [],
+      photos: d.photos,
       urgency: d.urgency,
       scheduledAt: d.scheduledAt,
+      scheduledWindowMins: d.scheduledWindowMins,
+      bookingType: d.urgency === "EMERGENCY" ? "urgent" : d.preferredSlot ? "normal" : undefined,
+      preferredDate: d.preferredSlot ? d.preferredDate : undefined,
+      preferredSlot: d.preferredSlot,
       city: d.city,
       areaLabel: d.areaLabel,
       exactAddress: d.exactAddress,
@@ -100,7 +112,7 @@ export async function POST(req: Request) {
       lng: point.lng,
       budgetPKR: d.budgetPKR,
     },
-    { postedByAdminId: auth.session.user.id },
+    { postedByAdminId: auth.session.user.id, source: d.source },
   );
 
   return NextResponse.json({ jobId: job.id, dispatchedCount, createdPlaceholder, usedCityCenter: !typed });

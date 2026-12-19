@@ -5,6 +5,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
 import * as ImagePicker from "expo-image-picker";
 import * as api from "../lib/api";
+import { useFeatures } from "../components/AppNotices";
+import { SelfieCaptureModal } from "../components/SelfieCaptureModal";
+import { captureImage } from "../lib/capture";
 import { WorkingHoursEditor } from "../components/WorkingHoursEditor";
 import { MyDocuments } from "../components/MyDocuments";
 import { defaultCenter } from "../lib/defaultCenter";
@@ -57,6 +60,11 @@ export default function ProfileScreen() {
   const [payoutAccount, setPayoutAccount] = useState("");
   const [saving, setSaving] = useState(false);
   const [verificationLevel, setVerificationLevel] = useState(0);
+  // Verified / Police verified badges (shown to customers on the profile and on every offer).
+  const [police, setPolice] = useState<{ at: string | null; rejected: string | null }>({ at: null, rejected: null });
+  const [selfieOpen, setSelfieOpen] = useState(false);
+  const features = useFeatures();
+  const cameraOnly = Boolean(features?.verifiedBadges);
   const [ratingAvg, setRatingAvg] = useState(0);
   const [jobsCompleted, setJobsCompleted] = useState(0);
   const [editing, setEditing] = useState(false);
@@ -115,6 +123,7 @@ export default function ProfileScreen() {
         setPoliceCertUrl((p.policeCertUrl as string) ?? "");
         setPayoutAccount((p.payoutAccount as string) ?? "");
         setVerificationLevel((p.verificationLevel as number) ?? 0);
+        setPolice({ at: (p.policeVerifiedAt as string | null) ?? null, rejected: (p.policeRejectedReason as string | null) ?? null });
         setRatingAvg((p.ratingAvg as number) ?? 0);
         setJobsCompleted((p.jobsCompleted as number) ?? 0);
       })
@@ -152,9 +161,9 @@ export default function ProfileScreen() {
   }
 
   async function pickDoc(setUrl: (url: string) => void, isCnic = false) {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
-    if (result.canceled || !result.assets[0]) return;
-    const asset = result.assets[0];
+    const asset = await captureImage(isCnic && cameraOnly);
+    if (asset === "denied") return Alert.alert(t("common.error"), t("signup.cameraNeeded"));
+    if (!asset) return;
     const [url, read] = await Promise.all([
       api.uploadFile(asset.uri, asset.fileName ?? "doc.jpg", asset.mimeType ?? "image/jpeg"),
       isCnic ? readIdCard(asset.uri) : Promise.resolve(null),
@@ -218,6 +227,8 @@ export default function ProfileScreen() {
         {cnicUrl ? <DocChip label={t("account.cnic", words)} /> : null}
         {selfieUrl ? <DocChip label={t("account.selfie")} /> : null}
         {policeCertUrl ? <DocChip label={t("account.police", words)} /> : null}
+        {features?.verifiedBadges && verificationLevel >= 1 ? <DocChip label={`✔ ${t("badge.verified")}`} /> : null}
+        {features?.verifiedBadges && police.at ? <DocChip label={`🛡 ${t("badge.police")}`} /> : null}
         {status?.foundingPro ? <DocChip label={t("pro.foundingPro")} /> : null}
       </View>
       {status?.foundingPro && status.commissionFreeJobsLeft > 0 && (
@@ -287,6 +298,11 @@ export default function ProfileScreen() {
           <VerificationNotice />
         </View>
       )}
+      {features?.verifiedBadges && policeCertUrl ? (
+        <Text style={{ color: police.at ? colors.success : police.rejected ? colors.dangerSoft : colors.textMuted, fontSize: 12.5, marginBottom: 10 }}>
+          {police.at ? t("kyc.policeStatus.ok") : police.rejected ? t("kyc.policeStatus.rejected", { reason: police.rejected }) : t("kyc.policeStatus.pending")}
+        </Text>
+      ) : null}
       <View style={styles.verifyHeader}>
         <Text style={styles.sectionLabelInline}>{t("account.verifiedLevel", { n: verificationLevel })}</Text>
         <Text style={{ fontSize: 11, color: colors.textMuted }}>{t("account.docsProgress", { done: docsDone, total: 3 })}</Text>
@@ -411,7 +427,12 @@ export default function ProfileScreen() {
             <Pressable onPress={() => pickDoc(setCnicUrl, true)}>
               <Text style={{ color: cnicUrl ? colors.secondary : colors.accent, fontWeight: "700" }}>{cnicUrl ? t("account.cnicDone", words) : t("account.uploadCnic", words)}</Text>
             </Pressable>
-            <Pressable onPress={() => pickDoc(setSelfieUrl)}>
+            <SelfieCaptureModal
+              visible={selfieOpen}
+              onClose={() => setSelfieOpen(false)}
+              onPicked={(uri) => api.uploadFile(uri, "selfie.jpg", "image/jpeg").then(setSelfieUrl).catch((e) => Alert.alert(t("common.error"), e instanceof Error ? e.message : t("common.tryAgain")))}
+            />
+            <Pressable onPress={() => (cameraOnly ? setSelfieOpen(true) : pickDoc(setSelfieUrl))}>
               <Text style={{ color: selfieUrl ? colors.secondary : colors.accent, fontWeight: "700" }}>{selfieUrl ? t("account.selfieDone") : t("account.uploadSelfie")}</Text>
             </Pressable>
             <Pressable onPress={() => pickDoc(setPoliceCertUrl)}>

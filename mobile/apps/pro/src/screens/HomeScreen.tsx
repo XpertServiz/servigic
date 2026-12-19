@@ -52,6 +52,8 @@ export default function HomeScreen() {
   const [placeLabel, setPlaceLabel] = useState("");
   const [debtPKR, setDebtPKR] = useState(0);
   const [status, setStatus] = useState<api.ProviderStatus | null>(null);
+  // Guarantee reworks waiting for this pro (accept within the response hours, or finish the rework).
+  const [claims, setClaims] = useState<Awaited<ReturnType<typeof api.getMyGuaranteeClaims>>["claims"]>([]);
   const pulse = useRef(new Animated.Value(0)).current;
 
   const load = useCallback(() => {
@@ -67,6 +69,10 @@ export default function HomeScreen() {
       .getProviderStatus()
       .then(setStatus)
       .catch(() => {});
+    api
+      .getMyGuaranteeClaims()
+      .then((r) => setClaims(r.claims))
+      .catch(() => setClaims([]));
     api
       .getProviderEarnings()
       .then((e) => setDebtPKR(e.wallet ? Math.max(0, -e.wallet.balancePKR) : 0))
@@ -215,6 +221,13 @@ export default function HomeScreen() {
           </View>
         )}
 
+        {claims.map((c) => (
+          <Pressable key={c.id} onPress={() => navigateRoot("Main", { screen: "JobsTab", params: { screen: "Guarantee", params: { claimId: c.id } } })} style={styles.guaranteeCard}>
+            <Text style={{ color: colors.success, fontWeight: "800", fontSize: 15 }}>🛡️ {t("guarantee.proCardTitle")}</Text>
+            <Text style={{ color: colors.textSecondary, marginTop: 4 }} numberOfLines={1}>{t("guarantee.proCardBody", { title: c.title, area: c.areaLabel })}</Text>
+            <Text style={{ color: colors.text, marginTop: 4, fontSize: 12.5, fontWeight: "700" }}>{t(`guarantee.status.${c.status}` as "guarantee.status.open")}</Text>
+          </Pressable>
+        ))}
         {profile.verificationLevel < 1 ? (
           <View style={{ marginBottom: 14 }}>
             <View style={{ backgroundColor: colors.accentTint, borderWidth: 1, borderColor: colors.accentBorder, borderRadius: 18, padding: 18, marginBottom: 12 }}>
@@ -262,6 +275,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  guaranteeCard: { borderWidth: 1, borderColor: "rgba(30,194,139,0.45)", backgroundColor: "rgba(30,194,139,0.08)", borderRadius: 16, padding: 14, marginBottom: 12 },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(10,8,8,0.55)" },
   meDot: {
     width: 16,

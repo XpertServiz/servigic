@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { jobId, pricePKR, etaMinutes, message, estimatedPartsNote, visitChargePKR } = parsed.data;
+  const { jobId, pricePKR, etaMinutes, message, estimatedPartsNote, visitChargePKR, urgentChargeIncluded } = parsed.data;
 
   const profile = await prisma.providerProfile.findUnique({ where: { userId: auth.session.user.id } });
   if (!profile || profile.verificationLevel < 1) {
@@ -101,7 +101,7 @@ export async function POST(req: Request) {
   const alreadyBid = await prisma.bid.findUnique({ where: { jobId_providerId: { jobId, providerId: profile.id } }, select: { id: true } });
   const bid = await prisma.bid.upsert({
     where: { jobId_providerId: { jobId, providerId: profile.id } },
-    update: { pricePKR, etaMinutes, message: safeMessage, estimatedPartsNote, status: "PENDING", afterCurrentJob: busy, ...(visitChargePKR !== undefined ? { visitChargePKR } : {}) },
+    update: { pricePKR, etaMinutes, message: safeMessage, estimatedPartsNote, status: "PENDING", afterCurrentJob: busy, ...(visitChargePKR !== undefined ? { visitChargePKR } : {}), ...(urgentChargeIncluded !== undefined ? { urgentChargeIncluded } : {}) },
     create: {
       jobId,
       providerId: profile.id,
@@ -112,6 +112,7 @@ export async function POST(req: Request) {
       estimatedPartsNote,
       afterCurrentJob: busy,
       visitChargePKR: visitChargePKR ?? 0,
+      urgentChargeIncluded: urgentChargeIncluded ?? false,
     },
   });
 

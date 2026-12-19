@@ -1,3 +1,4 @@
+import { kycUrl } from "@/lib/kycFiles";
 import { prisma } from "@/lib/prisma";
 import { docSettings } from "@/lib/proDocuments";
 import { DocumentReview, DocumentSettingsForm } from "./DocumentsClient";
@@ -44,9 +45,9 @@ export default async function AdminDocumentsPage() {
       <div className="mb-10 flex flex-col gap-3">
         {pending.map((d) => (
           <div key={d.id} className="flex flex-wrap items-start gap-4 rounded-[14px] border border-border-subtle bg-bg-elevated p-4">
-            <a href={d.fileUrl} target="_blank" rel="noopener noreferrer" className="block h-24 w-32 flex-none overflow-hidden rounded-[10px] border border-border-subtle bg-bg">
+            <a href={kycUrl(d.providerId, "doc", d.id)} target="_blank" rel="noopener noreferrer" className="block h-24 w-32 flex-none overflow-hidden rounded-[10px] border border-border-subtle bg-bg">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={d.fileUrl} alt={d.label} className="h-full w-full object-cover" />
+              <img src={kycUrl(d.providerId, "doc", d.id)} alt={d.label} className="h-full w-full object-cover" />
             </a>
             <div className="min-w-[220px] flex-1 text-sm">
               <div className="font-bold">

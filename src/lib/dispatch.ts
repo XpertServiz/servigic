@@ -257,7 +257,12 @@ export async function dispatchJob(job: Job, options: DispatchOptions = {}): Prom
   });
   const recentCount = new Map(recent.map((r) => [r.providerId, r._count._all]));
 
-  const urgencyLabel = job.urgency === "EMERGENCY" ? "🚨 Emergency" : job.urgency === "TODAY" ? "Today" : "Scheduled";
+  const urgencyLabel =
+    job.bookingType === "urgent"
+      ? "🚨 URGENT"
+      : job.bookingType === "normal" && job.preferredDate && job.preferredSlot
+        ? `${slotDayLabel(job.preferredDate)}, ${SLOT_LABELS[job.preferredSlot] ?? job.preferredSlot}`
+        : job.urgency === "EMERGENCY" ? "🚨 Emergency" : job.urgency === "TODAY" ? "Today" : "Scheduled";
 
   const plan = eligible.map((p) => {
     const mute =
@@ -358,5 +363,13 @@ export async function findJobsForProvider(providerId: string) {
   // Emergencies first, then newest.
   return jobs
     .filter((job) => proServesJob({ provider, userCity: provider.user.city, job, trade: job.category.trade, markets, limits }).ok)
-    .sort((a, b) => Number(b.urgency === "EMERGENCY") - Number(a.urgency === "EMERGENCY"));
+    .sort((a, b) => Number(b.urgency === "EMERGENCY" || b.bookingType === "urgent") - Number(a.urgency === "EMERGENCY" || a.bookingType === "urgent"));
+}
+
+export const SLOT_LABELS: Record<string, string> = { MORNING: "Morning 9-12", AFTERNOON: "Afternoon 12-4", EVENING: "Evening 4-8", NIGHT: "Night 8-11" };
+/** "Mon 22 Dec" from "2026-12-22". */
+export function slotDayLabel(ymd: string): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d, 12));
+  return date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 }

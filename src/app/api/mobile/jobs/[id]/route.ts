@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/requireRole";
 import { haversineKm } from "@/lib/geo";
 import { distanceBand, proSerial } from "@/lib/anon";
+import { jobExtras, proBadges } from "@/lib/jobView";
+import { guaranteeDays, guaranteeOn } from "@/lib/features";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireRole("CUSTOMER");
@@ -49,6 +51,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     ratingCount: bid.provider.ratingCount,
     jobsCompleted: bid.provider.jobsCompleted,
     verificationLevel: bid.provider.verificationLevel,
+    badges: proBadges(bid.provider),
+    urgentChargeIncluded: bid.urgentChargeIncluded,
     distanceBand:
       bid.provider.baseLat && bid.provider.baseLng
         ? distanceBand(haversineKm(job.lat, job.lng, bid.provider.baseLat, bid.provider.baseLng))
@@ -79,6 +83,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       canEdit: job.status === "OPEN" && !job.booking,
       canCancel: job.status === "OPEN" && !job.booking,
       canReopen: job.status === "EXPIRED" && !job.booking,
+      ...(await jobExtras(job)),
+      guaranteeDays: guaranteeOn() ? guaranteeDays() : null,
     },
     // Waiting-for-bids screen: how many nearby pros were notified, and when to tell the customer nothing came.
     notifiedCount,

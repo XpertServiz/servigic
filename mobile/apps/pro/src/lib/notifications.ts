@@ -36,6 +36,7 @@ const CHANNEL_EVENTS: Record<"PROVIDER" | "CUSTOMER", { event: VoiceEvent; label
 let alertLang: VoiceLang = "en";
 /** Called by the i18n provider whenever the app language changes. */
 export function setAlertLanguage(lang: string) {
+  if (lang === "ur-Latn") lang = "ur"; // Roman Urdu readers hear the Urdu voice alerts
   alertLang = (VOICE_LANGS as readonly string[]).includes(lang) ? (lang as VoiceLang) : "en";
 }
 export const getAlertLanguage = (): VoiceLang => alertLang;

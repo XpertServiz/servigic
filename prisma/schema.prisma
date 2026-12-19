@@ -32,6 +32,8 @@ enum Language {
   // Added for the mobile apps' language picker (machine-translated at launch).
   hi
   es
+  // Roman Urdu (Urdu in Latin letters, the way people text in Pakistan). The apps call it "ur-Latn".
+  ur_Latn @map("ur-Latn")
 }
 
 // Display-only currencies (Master Brief §11 / GCC_EXPANSION.md). Every
@@ -452,6 +454,9 @@ model ProviderProfile {
   // Set while a mandatory document has expired past its grace period: no job alerts or bids until a renewed one is approved.
   documentsBlockedAt      DateTime?
   documentsBlockedReason  String?
+  // "Police verified" badge: the police certificate approved by an admin (separate from verificationLevel, so commission is untouched).
+  policeVerifiedAt        DateTime?
+  policeRejectedReason    String?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
@@ -611,6 +616,19 @@ model Job {
   expiryWarnedAt      DateTime?
   // Set when an admin posted this job on a customer's behalf (admin panel > Jobs > Post a job for a customer).
   postedByAdminId     String?
+  // Where the job came from: app | website | whatsapp | admin (null = posted before this was recorded).
+  source              String?
+  // Voice description from the Customer app (m4a, max 60 s / 1 MB, private file: the apps get a signed link that expires).
+  voiceNoteUrl        String?
+  voiceNoteSeconds    Int?
+  voiceNoteTranscript String? // phase 2: speech-to-text, not filled yet
+  // Normal | urgent booking (new apps). normal = a day + a part of the day; urgent = as soon as possible.
+  // The existing urgency / scheduledAt fields are filled too, so older apps and the reminders keep working.
+  bookingType         String? // normal | urgent
+  preferredDate       String? // YYYY-MM-DD (the customer's local day)
+  preferredSlot       String? // MORNING (9-12) | AFTERNOON (12-4) | EVENING (4-8) | NIGHT (8-11)
+  // An urgent job still had no offers URGENT_NO_OFFER_MIN minutes after posting (customer told, flagged in admin).
+  urgentNoOfferAt     DateTime?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -667,6 +685,8 @@ model Bid {
   // What the pro charges for coming to look if the customer refuses a higher price at the home (0 = free visit).
   // Waived when the customer accepts. Paid in cash to the pro, who keeps all of it (no commission).
   visitChargePKR  Int             @default(0)
+  // The pro ticked "urgent charge included" (explains a higher offer on an urgent job). No automatic surcharge.
+  urgentChargeIncluded Boolean    @default(false)
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -716,6 +736,7 @@ model Booking {
   updatedAt       DateTime        @updatedAt
 
   visitCharge             VisitCharge?
+  guaranteeClaim          GuaranteeClaim?
   payment                 Payment?
   payout                  Payout?
   locationPings           LocationPing[]
@@ -1288,6 +1309,80 @@ model VisitCharge {
 
   @@index([status])
   @@index([providerId])
+}
+
+// Servigic Guarantee: within GUARANTEE_DAYS of completion the customer reports that the problem came back (one claim per job).
+// The pro who did the job redoes it with no labour charge, or an admin reassigns it. Parts are not free: the pro can add a
+// parts cost that the customer approves. status: open | pro_accepted | rework_done | reassigned | rejected | closed.
+// No commission or wallet entries: payDecision only RECORDS who paid a reassigned pro (an admin decision for now).
+model GuaranteeClaim {
+  id                 String    @id @default(cuid())
+  bookingId          String    @unique
+  booking            Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  jobId              String
+  customerId         String
+  providerId         String // the pro who did the job (ProviderProfile id)
+  assignedProviderId String // who must do the rework now (the same pro, or the one an admin reassigned it to)
+  note               String
+  photos             String[]  @default([])
+  voiceUrl           String?
+  voiceSeconds       Int?
+  status             String    @default("open")
+  respondBy          DateTime // the pro must accept before this, or the claim goes to the admin queue
+  acceptedAt         DateTime?
+  declinedAt         DateTime?
+  declineReason      String?
+  escalatedAt        DateTime? // declined or not answered in time: waiting for an admin
+  reworkDoneAt       DateTime?
+  reassignedAt       DateTime?
+  closedAt           DateTime?
+  rejectedAt         DateTime?
+  rejectReason       String?
+  partsPKR           Int?
+  partsNote          String?
+  partsStatus        String? // PENDING | APPROVED | DECLINED
+  payDecision        String? // SERVIGIC_PAID | ORIGINAL_PRO_WALLET | NO_CHARGE (a record only)
+  payAmountPKR       Int?
+  adminNote          String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([status])
+  @@index([providerId])
+  @@index([assignedProviderId])
+}
+
+// Every time an admin opens a pro's ID card, selfie or police certificate image (Admin > Verification).
+model KycViewLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  providerId String
+  kind       String // cnic | cnicBack | selfie | police
+  createdAt  DateTime @default(now())
+
+  @@index([providerId])
+  @@index([createdAt])
+}
+
+// Fair price guide: the usual price range per category / sub-service ("" = the whole category) and city.
+// mode: MANUAL (the admin's numbers) | AUTO (25th-75th percentile of completed jobs, recalculated nightly; the admin's
+// numbers are used until there are PRICE_GUIDE_MIN_JOBS jobs) | HIDDEN. A guide only: offers are never blocked.
+model PriceGuideItem {
+  id            String    @id @default(cuid())
+  categoryId    String
+  subServiceId  String    @default("")
+  city          String
+  mode          String    @default("AUTO")
+  manualMinPKR  Int?
+  manualMaxPKR  Int?
+  autoMinPKR    Int?
+  autoMaxPKR    Int?
+  autoSample    Int       @default(0)
+  autoUpdatedAt DateTime?
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([categoryId, subServiceId, city])
+  @@index([city])
 }
 
 model LocaleConfig {

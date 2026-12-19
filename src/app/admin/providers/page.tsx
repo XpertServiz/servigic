@@ -6,6 +6,12 @@ import { ExportPanel } from "@/components/admin/ExportPanel";
 import { COLUMN_SETS } from "@/lib/leadExport";
 import { filterToParams, parseFilter, queryPros } from "@/lib/leadFilters";
 import { ProviderRow } from "./ProviderRow";
+import { kycUrl } from "@/lib/kycFiles";
+
+// ID card and police certificate images open through the logged staff-only proxy (the selfie is also the public profile photo).
+function withKycProxy<T extends { id: string; cnicUrl: string | null; cnicBackUrl: string | null; policeCertUrl: string | null }>(p: T): T {
+  return { ...p, cnicUrl: p.cnicUrl ? kycUrl(p.id, "cnic") : null, cnicBackUrl: p.cnicBackUrl ? kycUrl(p.id, "cnicBack") : null, policeCertUrl: p.policeCertUrl ? kycUrl(p.id, "police") : null };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +64,7 @@ export default async function AdminProvidersPage({ searchParams }: { searchParam
           </thead>
           <tbody>
             {shown.map(({ p }) => (
-              <ProviderRow key={p.id} provider={access.maskPhones ? { ...p, user: { ...p.user, phone: maskPhone(p.user.phone) } } : p} canDelete={access.level === "super_admin"} pendingSkills={pendingByPro.get(p.id) ?? []} />
+              <ProviderRow key={p.id} provider={withKycProxy(access.maskPhones ? { ...p, user: { ...p.user, phone: maskPhone(p.user.phone) } } : p)} canDelete={access.level === "super_admin"} pendingSkills={pendingByPro.get(p.id) ?? []} />
             ))}
             {shown.length === 0 && (
               <tr>

@@ -14,6 +14,8 @@ import { readIdCard, looksLikeIdDocument, type IdOcr } from "../lib/idOcr";
 import { useI18n, useT } from "../lib/i18n";
 import { countryFromPhone, idDocKind } from "../lib/idDoc";
 import { SelfieCaptureModal } from "../components/SelfieCaptureModal";
+import { useFeatures } from "../components/AppNotices";
+import { captureImage } from "../lib/capture";
 
 export default function KycOnboardingScreen({ onSubmitted, rejectedReason }: { onSubmitted: () => void; rejectedReason?: string | null }) {
   const { config: marketCfg } = useMarketConfig();
@@ -46,14 +48,17 @@ export default function KycOnboardingScreen({ onSubmitted, rejectedReason }: { o
   const [busy, setBusy] = useState<"cnic" | "cnicBack" | "selfie" | "police" | "submit" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const cameraOnly = Boolean(useFeatures()?.verifiedBadges);
   async function pickDoc(kind: "cnic" | "cnicBack" | "selfie" | "police", setUrl: (url: string) => void) {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
-    if (result.canceled || !result.assets[0]) return;
-    if ((kind === "cnic" || kind === "cnicBack") && !(await looksLikeIdDocument(result.assets[0].uri, kind === "cnic" ? "front" : "back"))) {
+    const isId = kind === "cnic" || kind === "cnicBack";
+    const asset = await captureImage(isId && cameraOnly);
+    if (asset === "denied") return setError(t("signup.cameraNeeded"));
+    if (!asset) return;
+    if (isId && !(await looksLikeIdDocument(asset.uri, kind === "cnic" ? "front" : "back"))) {
       setError(t("signup.notAnId"));
       return;
     }
-    await uploadAsset(kind, result.assets[0], setUrl);
+    await uploadAsset(kind, asset, setUrl);
   }
 
   async function uploadAsset(kind: "cnic" | "cnicBack" | "selfie" | "police", asset: { uri: string; fileName?: string | null; mimeType?: string | null }, setUrl: (url: string) => void) {

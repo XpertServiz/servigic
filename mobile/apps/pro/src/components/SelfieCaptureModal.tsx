@@ -5,9 +5,12 @@ import * as ImagePicker from "expo-image-picker";
 import { colors } from "../lib/theme";
 import { SelfieCamera } from "./SelfieCamera";
 import { SelfieIntro } from "./SelfieIntro";
+import { useFeatures } from "./AppNotices";
 
 export function SelfieCaptureModal({ visible, onClose, onPicked }: { visible: boolean; onClose: () => void; onPicked: (uri: string) => void }) {
   const [camera, setCamera] = useState(false);
+  // Verified pro badge: a live selfie only (no gallery).
+  const cameraOnly = Boolean(useFeatures()?.verifiedBadges);
 
   function done(uri: string) {
     setCamera(false);
@@ -22,7 +25,7 @@ export function SelfieCaptureModal({ visible, onClose, onPicked }: { visible: bo
   return (
     <Modal visible={visible} animationType="slide" statusBarTranslucent onRequestClose={() => (camera ? setCamera(false) : onClose())}>
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        {camera ? <SelfieCamera onShot={done} onBack={() => setCamera(false)} /> : <SelfieIntro onTake={() => setCamera(true)} onGallery={gallery} onBack={onClose} />}
+        {camera ? <SelfieCamera onShot={done} onBack={() => setCamera(false)} /> : <SelfieIntro onTake={() => setCamera(true)} onGallery={cameraOnly ? undefined : gallery} onBack={onClose} />}
       </View>
     </Modal>
   );

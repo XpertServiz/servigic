@@ -1,0 +1,20 @@
+name: Fair price guide (nightly)
+
+# Every night at 02:30 Pakistan time: recalculates the automatic price ranges (25th-75th percentile of completed jobs,
+# last 90 days) shown on Post Job and Make Offer. Needs the same CRON_SECRET repo secret as job-health.yml.
+on:
+  schedule:
+    - cron: "30 21 * * *"
+  workflow_dispatch:
+
+jobs:
+  recompute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Recalculate price ranges
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: https://www.servigic.com
+        run: |
+          curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/price-guide"

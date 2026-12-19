@@ -15,3 +15,11 @@
 ## Address search
 - `src/lib/addressSearch.ts`: Google Places (New) Autocomplete + Place Details (Essentials fields only) through `/api/places/{search,details}`, counted per month in `AddressSearchUsage` and stopped at `GOOGLE_AUTOCOMPLETE_MONTHLY_LIMIT` / `GOOGLE_PLACE_DETAILS_MONTHLY_LIMIT` (default 9000, under Google's 10,000 free). Then free OpenStreetMap search (Photon). Never call Google from the apps directly.
 - "Oldest app allowed" is per app (`SiteSettings.minVersionCustomer` / `minVersionPro`); `minAndroidVersionCode` is no longer read.
+
+## Guarantee, verified badges, price guide, WhatsApp booking, voice, urgent, Roman Urdu
+- Flags (all in `src/lib/features.ts`, sent to the apps as `app.features` by /api/mobile/config): `FEATURE_GUARANTEE` (+ `GUARANTEE_DAYS`, `GUARANTEE_PRO_RESPONSE_HOURS`), `FEATURE_PRO_VERIFICATION`, `FEATURE_PRICE_GUIDE` (+ `PRICE_GUIDE_MIN_JOBS`), `FEATURE_WHATSAPP_BOOKING` (+ `WHATSAPP_BUSINESS_NUMBER`), `FEATURE_VOICE_PROBLEM`, `FEATURE_ROMAN_URDU`, `FEATURE_URGENT_BOOKING` (+ `URGENT_NO_OFFER_MIN`, default 10).
+- Guarantee: `src/lib/guarantee.ts`, model `GuaranteeClaim` (one per booking), admin queue `/admin/guarantee`. Pay decision is a record only (no wallet entries). Overdue pro responses are escalated by the job-health cron (now every 5 minutes).
+- Private files (`src/lib/privateFiles.ts`): voice notes, CNIC/police images, claim photos are uploaded private and shown via signed URLs; admins open KYC images through `/api/admin/kyc/[providerId]` (logged in `KycViewLog`). The selfie stays public (it is the pro's photo). Police badge = `policeVerifiedAt`, separate from `verificationLevel` (commission).
+- Fair price guide: `src/lib/fairPrice.ts`, model `PriceGuideItem`, editor `/admin/price-guide`, nightly `/api/cron/price-guide` (25th-75th percentile of 90 days of completed bookings). Not the same as `PriceBenchmark` / `priceGuide.ts` (customer offer hints).
+- Jobs: `Job.source` (app/website/whatsapp/admin), voice note fields, `bookingType`/`preferredDate`/`preferredSlot` (normal maps to SCHEDULED + scheduledAt, urgent to EMERGENCY).
+- Apps: Roman Urdu locale `ur-Latn` (`locales/ur-Latn.ts`, shared by both apps; DB enum value `ur_Latn`). The Pro app blocks RECORD_AUDIO; only the Customer app records audio.

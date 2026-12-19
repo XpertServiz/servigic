@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { sweepProjectSla, sweepProjectInvites } from "@/lib/bigProjects";
 import { prisma } from "@/lib/prisma";
-import { notifyJobsWithoutBids } from "@/lib/jobHealth";
+import { notifyJobsWithoutBids, notifyUrgentWithoutOffers } from "@/lib/jobHealth";
+import { escalateOverdueClaims } from "@/lib/guarantee";
 import { sendUnbidJobFallbacks } from "@/lib/jobAlertFallback";
 import { runExpirySweep } from "@/lib/expiry";
 import { notifyFoundingEndingSoon } from "@/lib/foundingPro";
@@ -10,7 +11,7 @@ import { cleanupJobMedia } from "@/lib/jobMediaCleanup";
 import { warnRequestsClosingSoon } from "@/lib/requestLifecycle";
 import { sweepDocumentExpiry } from "@/lib/proDocuments";
 
-// Called every 15 minutes by .github/workflows/job-health.yml: tells customers
+// Called every 5 minutes by .github/workflows/job-health.yml: tells customers
 // whose job has no bids yet, and runs the (flag-gated, stubbed) SMS/WhatsApp fallback.
 export async function POST(req: Request) {
   const secret = process.env.CRON_SECRET;
@@ -20,14 +21,19 @@ export async function POST(req: Request) {
   // Called every 15 minutes. The job sweeps only run when there is a job in progress (otherwise they would find nothing); the slow-moving
   // ones (founding-pro reminders, document expiry, media cleanup) run once an hour.
   const projectReminders = (await sweepProjectSla().catch(() => 0)) + (await sweepProjectInvites().catch(() => 0));
-  const hourly = new Date().getUTCMinutes() < 15;
+  const hourly = new Date().getUTCMinutes() < 5;
+  // Guarantee claims the pro did not answer in time go to the admin queue.
+  const guaranteeEscalated = await escalateOverdueClaims().catch((e) => (console.error("[guarantee]", e), 0));
   const activeJobs = await prisma.job.count({ where: { status: { in: ["OPEN", "BOOKED", "IN_PROGRESS", "DISPUTED"] } } });
 
   let noBids: number | null = null;
   let fallback: unknown = null;
   let scheduleReminders: number | null = null;
   let closingSoonWarned: number | null = null;
+  let urgentNoOffer: number | null = null;
   if (activeJobs > 0) {
+    // Urgent jobs still without an offer after URGENT_NO_OFFER_MIN minutes: tell the customer, flag in admin.
+    urgentNoOffer = await notifyUrgentWithoutOffers().catch((e) => (console.error("[urgent]", e), 0));
     await runExpirySweep();
     [noBids, fallback] = await Promise.all([notifyJobsWithoutBids(), sendUnbidJobFallbacks()]);
     // Scheduled jobs: reminders the day before and an hour before the arrival window.
@@ -47,5 +53,5 @@ export async function POST(req: Request) {
     // Job photos/videos are deleted 24 hours after the job ended (keeps UploadThing storage small).
     mediaCleanup = await cleanupJobMedia().catch((e) => (console.error("[media-cleanup]", e), null));
   }
-  return NextResponse.json({ projectReminders, activeJobs, hourly, noBidsNotified: noBids, fallback, foundingReminders, scheduleReminders, closingSoonWarned, documents, mediaCleanup });
+  return NextResponse.json({ projectReminders, activeJobs, hourly, noBidsNotified: noBids, fallback, foundingReminders, scheduleReminders, closingSoonWarned, documents, mediaCleanup, urgentNoOffer, guaranteeEscalated });
 }

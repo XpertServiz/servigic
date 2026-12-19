@@ -17,7 +17,7 @@ import { getLocales } from "expo-localization";
 import * as api from "../api";
 import { localiseMoney } from "../currency";
 import { setAlertLanguage } from "../notifications";
-import { DEFAULT_LANG, isLangCode, isRtlLang, type LangCode } from "./languages";
+import { DEFAULT_LANG, isLangCode, isRtlLang, type LangCode, intlLocale } from "./languages";
 import { en, type TKey } from "./locales/en";
 import { ur } from "./locales/ur";
 import { ar } from "./locales/ar";
@@ -26,9 +26,10 @@ import { fr } from "./locales/fr";
 import { pl } from "./locales/pl";
 import { es } from "./locales/es";
 import { hi } from "./locales/hi";
+import { urLatn } from "./locales/ur-Latn";
 
 export type { LangCode } from "./languages";
-export { LANGUAGES } from "./languages";
+export { LANGUAGES, intlLocale } from "./languages";
 export type { TKey } from "./locales/en";
 
 type Vars = Record<string, string | number>;
@@ -36,7 +37,7 @@ export type TFunction = (key: TKey, vars?: Vars) => string;
 /** Dynamic lookup for keys built at runtime (enum labels). Returns null when the key has no string. */
 export type TDynamic = (key: string) => string | null;
 
-const TABLES: Record<LangCode, Partial<Record<TKey, string>>> = { en, ur, ar, de, fr, pl, es, hi };
+const TABLES: Record<LangCode, Partial<Record<TKey, string>>> = { en, ur, "ur-Latn": urLatn, ar, de, fr, pl, es, hi };
 
 const KEY_LANG = "servigic_lang";
 const KEY_CHOSEN = "servigic_lang_chosen";
@@ -65,7 +66,7 @@ function lookupPlural(lang: LangCode, key: string, vars?: Vars): string | null {
   if (count !== null) {
     let category = count === 1 ? "one" : "other";
     try {
-      category = new Intl.PluralRules(lang).select(count);
+      category = new Intl.PluralRules(intlLocale(lang)).select(count);
     } catch {
       // keep the simple rule
     }
@@ -132,6 +133,8 @@ interface I18nState {
   /** Language suggested for the user's country, if different from the active one and not yet answered. */
   suggestion: LangCode | null;
   suggestedForCountry: LangCode | null;
+  /** First launch in a market with a default app language (Roman Urdu in Pakistan): show the 3-language picker. */
+  firstPick: boolean;
   countryName: string | null;
   /** ISO country code from the server's geo hint (also used to default the phone-country picker). */
   countryCode: string | null;
@@ -160,6 +163,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   }, [lang]);
   const [ready, setReady] = useState(false);
   const [suggestion, setSuggestion] = useState<LangCode | null>(null);
+  const [firstPick, setFirstPick] = useState(false);
   const [suggestedForCountry, setSuggestedForCountry] = useState<LangCode | null>(null);
   const [countryName, setCountryName] = useState<string | null>(null);
   const [countryCode, setCountryCode] = useState<string | null>(null);
@@ -183,7 +187,13 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
           setCountryName(market.countryName);
           setCountryCode(market.country);
           const prompted = (await read(KEY_PROMPTED)) === "1";
-          if (!chosen.current && !prompted && market.suggestedLocale !== initial) setSuggestion(market.suggestedLocale);
+          // New install in a market with a default app language (Roman Urdu in Pakistan): use it and ask once with the
+          // 3-language picker. Someone who already has a language on this device keeps it.
+          if (!chosen.current && !prompted && !isLangCode(stored) && isLangCode(market.appDefaultLocale)) {
+            setLang(market.appDefaultLocale);
+            applyDirection(market.appDefaultLocale);
+            setFirstPick(true);
+          } else if (!chosen.current && !prompted && market.suggestedLocale !== initial) setSuggestion(market.suggestedLocale);
         }
       } catch {
         // Offline / old backend: device locale already applied above.
@@ -195,6 +205,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     chosen.current = true;
     setLang(code);
     setSuggestion(null);
+    setFirstPick(false);
     await Promise.all([store(KEY_LANG, code), store(KEY_CHOSEN, "1"), store(KEY_PROMPTED, "1")]);
     if (loggedIn.current) api.updateMyLanguage(code).catch(() => {});
     applyDirection(code);
@@ -220,6 +231,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       await Promise.all([store(KEY_LANG, accountLang), store(KEY_CHOSEN, "1")]);
       chosen.current = true;
       setSuggestion(null);
+      setFirstPick(false);
       applyDirection(accountLang);
     }
   }, []);
@@ -232,13 +244,14 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       td: (key) => lookup(lang, key),
       suggestion,
       suggestedForCountry,
+      firstPick,
       countryName,
       countryCode,
       setLanguage,
       dismissSuggestion,
       syncWithAccount,
     }),
-    [lang, ready, suggestion, suggestedForCountry, countryName, countryCode, setLanguage, dismissSuggestion, syncWithAccount]
+    [lang, ready, suggestion, suggestedForCountry, firstPick, countryName, countryCode, setLanguage, dismissSuggestion, syncWithAccount]
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

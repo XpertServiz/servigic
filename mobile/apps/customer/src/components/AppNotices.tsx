@@ -27,6 +27,11 @@ export function useAppControls(): AppControls | null {
   return controls;
 }
 
+/** Which of the new features the server has switched on (null while loading / older server = all off). */
+export function useFeatures() {
+  return useAppControls()?.features ?? null;
+}
+
 /** Shows a blocking "please update" screen when this build is older than the minimum the admin set. */
 export function UpdateGate({ children }: { children: React.ReactNode }) {
   const t = useT();
@@ -96,6 +101,21 @@ export function SupportRow({ rowStyle, textStyle }: { rowStyle: object; textStyl
     <Pressable onPress={() => Linking.openURL(`https://wa.me/${controls.supportWhatsapp}`)} style={rowStyle} accessibilityRole="button">
       <Text style={{ fontSize: 16 }}>💬</Text>
       <Text style={textStyle}>{t("support.contact")}</Text>
+    </Pressable>
+  );
+}
+
+/** "WhatsApp par book karein": opens a chat with Servigic's booking number and a ready message (FEATURE_WHATSAPP_BOOKING). */
+export function WhatsAppBookRow({ rowStyle, textStyle }: { rowStyle: object; textStyle: object }) {
+  const t = useT();
+  const number = useFeatures()?.whatsappBooking;
+  if (!number) return null;
+  // The chat message is always Roman Urdu (the admin team reads it), whatever the app language.
+  const text = "Assalam o Alaikum, mujhe ek kaam ki zaroorat hai. Mera area: ";
+  return (
+    <Pressable onPress={() => Linking.openURL(`https://wa.me/${number}?text=${encodeURIComponent(text)}`)} style={rowStyle} accessibilityRole="button">
+      <Text style={{ fontSize: 16 }}>🟢</Text>
+      <Text style={textStyle}>{t("wa.book")}</Text>
     </Pressable>
   );
 }

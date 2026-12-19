@@ -7,13 +7,17 @@ import * as Notifications from "expo-notifications";
 import { navigationRef } from "../navigation/ref";
 
 function openFromResponse(res: Notifications.NotificationResponse | null) {
-  const data = res?.notification.request.content.data as { jobId?: unknown; bookingId?: unknown; goOnline?: unknown; test?: unknown } | undefined;
+  const data = res?.notification.request.content.data as { jobId?: unknown; bookingId?: unknown; goOnline?: unknown; test?: unknown; guaranteeClaimId?: unknown } | undefined;
   if (!data || data.test === true) return; // the "send me a test alert" push has nothing to open
   const bookingId = typeof data.bookingId === "string" ? data.bookingId : null;
   const jobId = typeof data.jobId === "string" ? data.jobId : null;
-  if (!bookingId && !jobId) return;
+  const claimId = typeof data.guaranteeClaimId === "string" ? data.guaranteeClaimId : null;
+  if (!bookingId && !jobId && !claimId) return;
 
-  const target = bookingId
+  // A guarantee rework opens its own screen (the push also carries the original bookingId for older app versions).
+  const target = claimId
+    ? { screen: "Guarantee", params: { claimId } }
+    : bookingId
     ? { screen: "BookingDetail", params: { bookingId } }
     : { screen: "JobDetail", params: { jobId, goOnline: data.goOnline === true } };
 

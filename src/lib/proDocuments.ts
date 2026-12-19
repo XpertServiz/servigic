@@ -107,12 +107,14 @@ export async function reviewDocument(docId: string, adminId: string, decision: {
       prisma.providerDocument.update({ where: { id: docId }, data: { status: "APPROVED", reviewedAt: new Date(), reviewedById: adminId, rejectReason: null, lastExpiryAlert: null } }),
       // The profile keeps pointing to the current ID / police certificate (used by verification screens).
       ...(doc.type === "ID" ? [prisma.providerProfile.update({ where: { id: doc.providerId }, data: { cnicUrl: doc.fileUrl } })] : []),
-      ...(doc.type === "POLICE" ? [prisma.providerProfile.update({ where: { id: doc.providerId }, data: { policeCertUrl: doc.fileUrl } })] : []),
+      // An approved police certificate gives the "Police verified" badge (verificationLevel and commission are not touched).
+      ...(doc.type === "POLICE" ? [prisma.providerProfile.update({ where: { id: doc.providerId }, data: { policeCertUrl: doc.fileUrl, policeVerifiedAt: new Date(), policeRejectedReason: null } })] : []),
     ]);
     await notify({ userId: doc.provider.userId, type: "SYSTEM", title: "Document approved", body: `"${doc.label}" was approved and is now your active document.`, linkUrl: "/pro/profile" }).catch(() => null);
     await refreshDocumentBlock(doc.providerId);
   } else {
     await prisma.providerDocument.update({ where: { id: docId }, data: { status: "REJECTED", reviewedAt: new Date(), reviewedById: adminId, rejectReason: decision.reason } });
+    if (doc.type === "POLICE") await prisma.providerProfile.updateMany({ where: { id: doc.providerId, policeVerifiedAt: null }, data: { policeRejectedReason: decision.reason } });
     await notify({
       userId: doc.provider.userId,
       type: "SYSTEM",

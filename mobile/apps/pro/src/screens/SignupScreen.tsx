@@ -23,6 +23,7 @@ import { looksLikeIdDocument } from "../lib/idOcr";
 import { useTradeOptions, MAX_SIGNUP_TRADES } from "../lib/tradeList";
 import { enumLabel } from "../lib/status";
 import { SelfieCaptureModal } from "../components/SelfieCaptureModal";
+import { useFeatures } from "../components/AppNotices";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Signup">;
 
@@ -55,6 +56,8 @@ export default function SignupScreen({ navigation }: Props) {
   const docName = t(`signup.doc.${idDocKind(phone.country)}` as "signup.doc.id");
 
   // Front and back of the ID: camera or gallery.
+  const features = useFeatures();
+  const cameraOnly = Boolean(features?.verifiedBadges);
   function pickDoc(side: "front" | "back") {
     const set = side === "front" ? setCnicUri : setCnicBackUri;
     const take = async (gallery: boolean) => {
@@ -73,6 +76,7 @@ export default function SignupScreen({ navigation }: Props) {
         setError(t("kyc.uploadFailed"));
       }
     };
+    if (cameraOnly) return void take(false); // verified pro badge: ID photos from the camera only
     Alert.alert(t(side === "front" ? "signup.idFront" : "signup.idBack", { doc: docName }), undefined, [
       { text: t("signup.takePhoto"), onPress: () => take(false) },
       { text: t("signup.fromGallery"), onPress: () => take(true) },

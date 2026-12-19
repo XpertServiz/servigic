@@ -89,7 +89,9 @@ export async function POST(req: Request) {
     }
   }
 
-  const { job, dispatchedCount } = await createAndDispatchJob(auth.session.user.id, data);
+  // Bearer token = one of the apps; a browser session = the website.
+  const source = req.headers.get("authorization")?.startsWith("Bearer ") ? "app" : "website";
+  const { job, dispatchedCount } = await createAndDispatchJob(auth.session.user.id, data, { source });
 
   return NextResponse.json({ job, dispatchedCount });
 }

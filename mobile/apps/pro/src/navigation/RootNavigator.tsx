@@ -25,6 +25,7 @@ import { ChatAssistant } from "../components/ChatAssistant";
 import HomeScreen from "../screens/HomeScreen";
 import JobsScreen from "../screens/JobsScreen";
 import JobDetailScreen from "../screens/JobDetailScreen";
+import GuaranteeScreen from "../screens/GuaranteeScreen";
 import BookingDetailScreen from "../screens/BookingDetailScreen";
 import MessageThreadScreen from "../screens/MessageThreadScreen";
 import EarningsScreen from "../screens/EarningsScreen";
@@ -53,6 +54,7 @@ export type JobsStackParamList = {
   JobDetail: { jobId: string; goOnline?: boolean };
   BookingDetail: { bookingId: string };
   MessageThread: { bookingId: string; otherPartyName: string };
+  Guarantee: { claimId: string };
 };
 
 export type EarningsStackParamList = {
@@ -109,6 +111,7 @@ function JobsStackNavigator() {
       <JobsStack.Screen name="JobDetail" component={JobDetailScreen} options={{ title: t("nav.job") }} />
       <JobsStack.Screen name="BookingDetail" component={BookingDetailScreen} options={{ title: t("nav.booking") }} />
       <JobsStack.Screen name="MessageThread" component={MessageThreadScreen} options={{ headerShown: false }} />
+      <JobsStack.Screen name="Guarantee" component={GuaranteeScreen} options={{ title: t("guarantee.proCardTitle") }} />
     </JobsStack.Navigator>
   );
 }

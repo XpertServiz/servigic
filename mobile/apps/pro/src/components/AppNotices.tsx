@@ -27,6 +27,11 @@ export function useAppControls(): AppControls | null {
   return controls;
 }
 
+/** Which of the new features the server has switched on (null while loading / older server = all off). */
+export function useFeatures() {
+  return useAppControls()?.features ?? null;
+}
+
 /** Shows a blocking "please update" screen when this build is older than the minimum the admin set. */
 export function UpdateGate({ children }: { children: React.ReactNode }) {
   const t = useT();

@@ -11,6 +11,7 @@ import { windowText } from "@/lib/scheduleSlots";
 import { PhotoGallery } from "@/components/ui/PhotoGallery";
 import { BidForm } from "./BidForm";
 import { typicalVisitCharge, visitRangeFor } from "@/lib/visitCharge";
+import { fairPriceFor } from "@/lib/fairPrice";
 
 export default async function ProviderJobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -87,6 +88,8 @@ export default async function ProviderJobDetailPage({ params }: { params: Promis
         verificationLevel={profile.verificationLevel}
         bidWinHintEnabled={flags.aiBidWinHint}
         customerOffer={job.budgetPKR}
+        fairPrice={await fairPriceFor(job.categoryId, job.subServiceId, job.city).catch(() => null)}
+        urgent={job.bookingType === "urgent" || job.urgency === "EMERGENCY"}
         visit={{
           ...visitRangeFor(await getMarkets(), job),
           typical: await typicalVisitCharge(job.categoryId, job.city),

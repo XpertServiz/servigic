@@ -13,6 +13,8 @@ import { currencyCode } from "../lib/currency";
 import { colors } from "../lib/theme";
 import { enumLabel } from "../lib/status";
 import { useI18n } from "../lib/i18n";
+import { VoicePlayer } from "../components/VoicePlayer";
+import { JobWhenTag, ProBadgesRow } from "../components/JobTags";
 
 type Props = NativeStackScreenProps<HomeStackParamList, "JobDetail">;
 
@@ -31,6 +33,8 @@ interface BidView {
   ratingAvg: number;
   ratingCount: number;
   distanceBand: string;
+  badges?: api.ProBadges;
+  urgentChargeIncluded?: boolean;
 }
 
 // `code` is what the backend accepts (fixed English enum); `key` is the localized label.
@@ -148,7 +152,15 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 18, paddingBottom: 40 + insets.bottom }}>
       <Text style={styles.title}>{job.title as string}</Text>
-      <Text style={styles.desc}>{job.description as string}</Text>
+      {!!job.description && <Text style={styles.desc}>{job.description as string}</Text>}
+      {(job.voiceNote as api.VoiceNote) && (
+        <View style={{ marginBottom: 10 }}>
+          <VoicePlayer url={(job.voiceNote as NonNullable<api.VoiceNote>).url} seconds={(job.voiceNote as NonNullable<api.VoiceNote>).seconds} />
+        </View>
+      )}
+      <View style={{ marginBottom: 8 }}>
+        <JobWhenTag bookingType={job.bookingType as string | null} preferredDate={job.preferredDate as string | null} preferredSlot={job.preferredSlot as string | null} />
+      </View>
       <Badge label={enumLabel(td, "job", job.status as string)} tone="muted" />
       {job.urgency === "EMERGENCY" && job.status === "OPEN" && (
         <View style={{ marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.danger, backgroundColor: colors.dangerTint }}>
@@ -198,6 +210,8 @@ export default function JobDetailScreen({ route, navigation }: Props) {
             <ProviderAvatar name={bid.proLabel} ratingAvg={bid.ratingAvg} size={40} />
           </View>
           <Text style={{ color: colors.text, fontWeight: "700", marginTop: 6 }}>{bid.proLabel}</Text>
+          <ProBadgesRow badges={bid.badges} />
+          {bid.urgentChargeIncluded && <Text style={{ color: colors.danger, marginTop: 4, fontSize: 12, fontWeight: "700" }}>⚡ {t("booking.urgentCharge")}</Text>}
           <Text style={{ color: colors.textMuted, marginTop: 2, fontSize: 12 }}>
             {bid.ratingCount > 0 ? `${bid.ratingAvg.toFixed(1)}★` : t("bids.new")} · {bid.distanceBand} · {t("bids.eta", { n: bid.etaMinutes })}
           </Text>

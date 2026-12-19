@@ -27,6 +27,8 @@ export function BidForm({
   bidWinHintEnabled,
   customerOffer,
   visit,
+  fairPrice,
+  urgent = false,
 }: {
   jobId: string;
   jobStatus: string;
@@ -36,7 +38,12 @@ export function BidForm({
   customerOffer?: number | null;
   /** Visit charge rules for this job's market (max 0 = no visit charges here). */
   visit?: VisitRules;
+  /** Fair price guide range for this service and city (a guide only, never a limit). */
+  fairPrice?: { min: number; max: number; city: string } | null;
+  /** Urgent job: the pro may tick "urgent charge included" so the customer understands a higher price. */
+  urgent?: boolean;
 }) {
+  const [urgentIncluded, setUrgentIncluded] = useState(Boolean(existingBid?.urgentChargeIncluded));
   const cur = useTxCurrency();
   const router = useRouter();
   const [price, setPrice] = useState(existingBid?.pricePKR?.toString() ?? "");
@@ -97,6 +104,7 @@ export function BidForm({
           message: message || undefined,
           estimatedPartsNote: partsNote || undefined,
           ...(visit && visit.max > 0 ? { visitChargePKR: Number(visitCharge) || 0 } : {}),
+          ...(urgent ? { urgentChargeIncluded: urgentIncluded } : {}),
         }),
       });
       const data = await res.json();
@@ -203,6 +211,13 @@ export function BidForm({
             onChange={(e) => setPrice(e.target.value)}
             className="w-full rounded-[10px] border border-border-subtle bg-bg-elevated-2 px-4 py-3 outline-none focus:border-accent"
           />
+          {fairPrice && (
+            <p className="mt-1.5 text-xs text-text-muted">
+              {fairPrice.city} mein aam qeemat: Rs {fairPrice.min.toLocaleString()} - {fairPrice.max.toLocaleString()}
+              <br />
+              <span className="opacity-80">Sirf andaza hai, asal qeemat kaam par depend karti hai.</span>
+            </p>
+          )}
           {offer && priceNum > 0 && (
             <p className={`mt-1.5 text-xs ${diffPct > 20 ? "text-danger" : diffPct > 0 ? "text-accent" : "text-secondary"}`}>
               {diffPct === 0 ? "Same as the customer's offer: he can pick you straight away." : diffPct < 0 ? `${Math.abs(diffPct)}% below his offer: very likely to be picked.` : `${diffPct}% above his offer: he may decline or counter.`}
@@ -220,6 +235,15 @@ export function BidForm({
           />
         </div>
       </div>
+      {urgent && (
+        <label className="flex items-start gap-2 rounded-[10px] border border-danger/30 bg-danger/5 p-3 text-sm">
+          <input type="checkbox" className="mt-1" checked={urgentIncluded} onChange={(e) => setUrgentIncluded(e.target.checked)} />
+          <span>
+            <b>Urgent charge included</b>
+            <span className="block text-xs text-text-muted">Tick this if your price includes extra for coming right away. The customer sees it next to your offer. Nothing is added automatically.</span>
+          </span>
+        </label>
+      )}
       {visit && visit.max > 0 && (
         <div>
           <label className="mb-1.5 block text-sm font-semibold text-text-muted">Visit charge ({cur}): only if the customer refuses a higher price at the home</label>
