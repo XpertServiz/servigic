@@ -8,6 +8,7 @@ import { TRADES } from "@/lib/validation/provider";
 import { TRADE_LABELS } from "@/lib/trades";
 import { buildOutreachMessage } from "@/lib/outreach";
 import type { LeadPlaceCountry } from "@/lib/leadPlaces";
+import { PhoneSearch, leadMatches } from "./PhoneSearch";
 const STATUSES = ["NEW", "CONTACTED", "INTERESTED", "ONBOARDED", "NOT_INTERESTED", "CALLBACK"] as const;
 const PAGE_SIZE = 50;
 
@@ -37,9 +38,12 @@ export function LeadsClient({ initialLeads, aiQualifierEnabled, places, fetchPau
   const [filterCity, setFilterCity] = useState<string | "ALL">("ALL");
   const [filterStatus, setFilterStatus] = useState<(typeof STATUSES)[number] | "ALL">("ALL");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Search by phone number (0345..., +92345..., 345...) or business name.
+  const [phoneQuery, setPhoneQuery] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
   // The page belongs to the filter combination it was chosen under: changing a filter falls back to page 1
   // without needing an effect to reset it.
-  const filterKey = `${filterTrade}|${filterCity}|${filterStatus}`;
+  const filterKey = `${filterTrade}|${filterCity}|${filterStatus}|${phoneQuery}`;
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
 
   const filteredLeads = useMemo(
@@ -48,9 +52,10 @@ export function LeadsClient({ initialLeads, aiQualifierEnabled, places, fetchPau
         (l) =>
           (filterTrade === "ALL" || l.trade === filterTrade) &&
           (filterCity === "ALL" || l.city === filterCity) &&
-          (filterStatus === "ALL" || l.status === filterStatus)
+          (filterStatus === "ALL" || l.status === filterStatus) &&
+          leadMatches(l, phoneQuery)
       ),
-    [initialLeads, filterTrade, filterCity, filterStatus]
+    [initialLeads, filterTrade, filterCity, filterStatus, phoneQuery]
   );
 
   const totalPages = Math.max(1, Math.ceil(filteredLeads.length / PAGE_SIZE));
@@ -81,6 +86,26 @@ export function LeadsClient({ initialLeads, aiQualifierEnabled, places, fetchPau
       else next.add(id);
       return next;
     });
+  }
+
+  function selectMany(ids: string[]) {
+    setSelected((cur) => new Set([...cur, ...ids]));
+  }
+
+  // Set one status on every ticked lead (e.g. all the numbers you just called -> CONTACTED).
+  async function bulkStatus(status: string) {
+    const ids = [...selected];
+    if (!status || ids.length === 0) return;
+    setBulkBusy(true);
+    let failed = 0;
+    for (const id of ids) {
+      const res = await fetch(`/api/admin/leads/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) }).catch(() => null);
+      if (!res?.ok) failed++;
+    }
+    setBulkBusy(false);
+    if (failed) toast.error(`${failed} of ${ids.length} could not be updated`);
+    else toast.success(`${ids.length} lead${ids.length === 1 ? "" : "s"} set to ${status}`);
+    router.refresh();
   }
 
   function selectedOrFilteredLeads() {
@@ -311,10 +336,38 @@ export function LeadsClient({ initialLeads, aiQualifierEnabled, places, fetchPau
             ))}
           </select>
         </div>
+        <PhoneSearch
+          leads={initialLeads}
+          query={phoneQuery}
+          onQuery={setPhoneQuery}
+          selected={selected}
+          onToggle={toggleSelect}
+          onSelectMany={selectMany}
+        />
         <span className="text-xs text-text-muted">
           {filteredLeads.length} lead{filteredLeads.length === 1 ? "" : "s"}
           {selected.size > 0 ? ` · ${selected.size} selected` : ""}
+          {selected.size > 0 && (
+            <button type="button" onClick={() => setSelected(new Set())} className="ml-2 text-accent">
+              clear
+            </button>
+          )}
         </span>
+        {selected.size > 0 && (
+          <select
+            value=""
+            disabled={bulkBusy}
+            onChange={(e) => bulkStatus(e.target.value)}
+            className="rounded-[8px] border border-accent/50 bg-bg-elevated-2 px-3 py-2 text-sm"
+          >
+            <option value="">{bulkBusy ? "Updating..." : `Set status for ${selected.size} selected`}</option>
+            {STATUSES.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+        )}
         <div className="ml-auto flex gap-2">
           <button
             onClick={copyNumbers}
