@@ -1,9 +1,9 @@
 {
   "meta": {
     "home": {
-      "title": "Servigic — Home Services in %%country%% | Post a Job, Get Bids",
+      "title": "Servigic — Engineering Services in %%country%% | Post a Job, Get Bids",
       "description": "Post your job free and verified plumbers, electricians, AC technicians and more bid within minutes. Compare real prices, pick your pro, pay directly after the work. %%cities%%.",
-      "keywords": "home services %%country%%, hire plumber %%city1%%, electrician %%city2%%, AC technician %%city3%%, verified home service providers, get quotes online, handyman near me, Servigic"
+      "keywords": "engineering services %%country%%, home services %%country%%, hire plumber %%city1%%, electrician %%city2%%, AC technician %%city3%%, verified home service providers, get quotes online, handyman near me, Servigic"
     },
     "how": {
       "title": "How Servigic Works — Post, Bid, Fix",
