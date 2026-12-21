@@ -1,4 +1,4 @@
-import { makePrivate } from "@/lib/privateFiles";
+import { isSignedPrivateLink, toPrivate } from "@/lib/privateFiles";
 import { approveInitialTrades } from "@/lib/providerTrades";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -27,7 +27,12 @@ export async function PUT(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { agreementAccepted, cnicUrl, cnicBackUrl, selfieUrl, policeCertUrl, photoQualityOk, photoConsentPublic, cnicOcr, trades: requestedTrades, ...data } = parsed.data;
+  // eslint-disable-next-line prefer-const
+  let { agreementAccepted, cnicUrl, cnicBackUrl, selfieUrl, policeCertUrl, photoQualityOk, photoConsentPublic, cnicOcr, trades: requestedTrades, ...data } = parsed.data;
+  // The website form shows the pro's own ID images through expiring links: one sent back means "nothing new uploaded".
+  if (isSignedPrivateLink(cnicUrl)) cnicUrl = undefined;
+  if (isSignedPrivateLink(cnicBackUrl)) cnicBackUrl = undefined;
+  if (isSignedPrivateLink(policeCertUrl)) policeCertUrl = undefined;
   const settings = await prisma.siteSettings.findUnique({ where: { id: "singleton" } });
   const radiusMin = settings?.proRadiusMinKm ?? 2;
   const userCity = (await prisma.user.findUnique({ where: { id: auth.session.user.id }, select: { city: true } }))?.city;
@@ -73,6 +78,15 @@ export async function PUT(req: Request) {
   const photoChanged = Boolean((cnicUrl && cnicUrl !== existing?.cnicUrl) || (selfieUrl && selfieUrl !== existing?.selfieUrl));
   const swappedWhileVerified = photoChanged && Boolean(existing?.isVerified) && Boolean(existing?.cnicUrl || existing?.selfieUrl);
 
+  // ID card images and the police certificate are private files (only staff see them, through the logged proxy): newly
+  // uploaded ones are moved into private storage and the private address is saved. The selfie stays as it is: it is also the
+  // profile photo customers see.
+  [cnicUrl, cnicBackUrl, policeCertUrl] = await Promise.all(
+    ([[cnicUrl, existing?.cnicUrl], [cnicBackUrl, existing?.cnicBackUrl], [policeCertUrl, existing?.policeCertUrl]] as const).map(async ([u, old]) =>
+      u && u !== old ? (await toPrivate([u], "kyc"))[0] : u,
+    ),
+  );
+
   const profile = await prisma.providerProfile.update({
     where: { userId: auth.session.user.id },
     data: {
@@ -115,9 +129,6 @@ export async function PUT(req: Request) {
     else await prisma.providerDocument.create({ data: { providerId: profile.id, type: "ID", label: "Identity document", fileUrl: cnicUrl, status: profile.isVerified ? "APPROVED" : "PENDING", expiresAt } });
   }
 
-  // ID card images and the police certificate are private files (only staff see them, through the logged proxy). The selfie
-  // stays as it is: it is also the profile photo customers see.
-  await makePrivate([cnicUrl, cnicBackUrl, policeCertUrl]).catch(() => false);
   // A police certificate sent here waits in Admin > Pro documents; approving it gives the "Police verified" badge.
   if (policeCertUrl && policeCertUrl !== existing?.policeCertUrl) {
     const already = await prisma.providerDocument.findFirst({ where: { providerId: profile.id, type: "POLICE", fileUrl: policeCertUrl } });

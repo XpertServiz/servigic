@@ -1,4 +1,4 @@
-import { makePrivate, signedUrl } from "@/lib/privateFiles";
+import { signedUrl, toPrivate } from "@/lib/privateFiles";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -41,8 +41,8 @@ export async function POST(req: Request) {
   if (!profile) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const pending = await prisma.providerDocument.count({ where: { providerId: profile.id, status: "PENDING" } });
   if (pending >= 5) return NextResponse.json({ error: "You already have 5 documents waiting for review. Please wait for the team to check them." }, { status: 429 });
-  const doc = await submitDocument(profile.id, auth.session.user.id, { ...parsed.data, expiresAt: parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : null });
-  // ID cards, police certificates, licences: private files (staff see them through the logged proxy).
-  await makePrivate([doc.fileUrl]).catch(() => false);
+  // ID cards, police certificates, licences: moved to private storage first (staff see them through the logged proxy).
+  const [fileUrl] = await toPrivate([parsed.data.fileUrl], "documents");
+  const doc = await submitDocument(profile.id, auth.session.user.id, { ...parsed.data, fileUrl, expiresAt: parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : null });
   return NextResponse.json({ ok: true, id: doc.id, reviewHours: "24-48" });
 }

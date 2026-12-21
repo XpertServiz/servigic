@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/requireRole";
 import { faceCheckRequired, faceIsFresh, hasFaceReference, FACE_MAX_FAILS } from "@/lib/faceCheck";
 import { faceDescriptor, faceDistance, matchScore } from "@/lib/faceMatch";
+import { signedUrl } from "@/lib/privateFiles";
 
 export const maxDuration = 60;
 
@@ -11,7 +12,8 @@ const SELFIE_MAX_BYTES = 3.5 * 1024 * 1024;
 async function fetchImage(url: string | null): Promise<Buffer | null> {
   if (!url) return null;
   try {
-    const res = await fetch(url);
+    // The ID image is a private file: read it through a short signed link.
+    const res = await fetch((await signedUrl(url, 120)) ?? url);
     return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
   } catch {
     return null;

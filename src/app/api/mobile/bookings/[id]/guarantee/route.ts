@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/requireRole";
 import { ClaimError, claimView, createClaim } from "@/lib/guarantee";
-import { isOurFile, makePrivate } from "@/lib/privateFiles";
+import { isOurFile, toPrivate } from "@/lib/privateFiles";
 
 // Customer: "Masla dobara aa gaya" on a completed job (Servigic Guarantee, see lib/guarantee.ts).
 const schema = z
@@ -21,11 +21,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   const d = parsed.data;
-  const photos = d.photos.filter(isOurFile);
+  // Claim photos are moved into private storage before the claim is saved (the claim keeps the private addresses).
+  const photos = await toPrivate(d.photos.filter(isOurFile), "claims");
   const voiceUrl = isOurFile(d.voiceUrl) ? d.voiceUrl : null;
   try {
     const claim = await createClaim(id, auth.session.user.id, { note: d.note, photos, voiceUrl, voiceSeconds: voiceUrl ? (d.voiceSeconds ?? null) : null });
-    await makePrivate(photos);
     return NextResponse.json({ claim: await claimView(claim) });
   } catch (e) {
     if (e instanceof ClaimError) return NextResponse.json({ error: e.message }, { status: e.status });

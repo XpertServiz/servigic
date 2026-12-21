@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ProviderProfileForm } from "./ProviderProfileForm";
+import { signedUrl } from "@/lib/privateFiles";
 import { visibleTrades } from "@/lib/visibleTrades";
 import { detectVisitorMarket } from "@/lib/geoDetect";
 import { profileFor } from "@/lib/countryProfile";
@@ -8,7 +9,12 @@ import { getLocale } from "next-intl/server";
 
 export default async function ProviderProfilePage() {
   const session = await auth();
-  const profile = await prisma.providerProfile.findUnique({ where: { userId: session!.user.id } });
+  const stored = await prisma.providerProfile.findUnique({ where: { userId: session!.user.id } });
+  // ID images are private files: the form gets expiring links to show them (saving the form ignores those links).
+  const sign = async (u: string | null) => (u ? ((await signedUrl(u)) ?? u) : u);
+  const profile = stored
+    ? { ...stored, cnicUrl: await sign(stored.cnicUrl), cnicBackUrl: await sign(stored.cnicBackUrl), policeCertUrl: await sign(stored.policeCertUrl) }
+    : null;
   // The ID document named in the form and the payout methods offered follow the pro's country.
   const vm = await detectVisitorMarket(await getLocale());
   const me = await prisma.user.findUnique({ where: { id: session!.user.id }, select: { city: true } });
