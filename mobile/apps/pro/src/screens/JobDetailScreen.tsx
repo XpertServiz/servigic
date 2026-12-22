@@ -195,6 +195,30 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       {extras.voiceNote && (
         <View style={{ marginTop: 10 }}>
           <VoicePlayer url={extras.voiceNote.url} seconds={extras.voiceNote.seconds} />
+          {/* Phone numbers / addresses are not allowed in voice notes: one report hides it from every pro and tells the customer. */}
+          <Pressable
+            onPress={() =>
+              Alert.alert(t("voice.report"), t("voice.reportConfirm"), [
+                { text: t("common.cancel"), style: "cancel" },
+                {
+                  text: t("voice.reportYes"),
+                  style: "destructive",
+                  onPress: () =>
+                    api
+                      .reportVoiceNote(jobId)
+                      .then(() => {
+                        setJob((j) => (j ? { ...j, voiceNote: null } : j));
+                        Alert.alert(t("voice.reported"));
+                      })
+                      .catch((e) => Alert.alert(e instanceof Error ? e.message : String(e))),
+                },
+              ])
+            }
+            style={{ marginTop: 6, alignSelf: "flex-start", paddingVertical: 4 }}
+            accessibilityRole="button"
+          >
+            <Text style={{ color: colors.dangerSoft, fontSize: 12, fontWeight: "700" }}>{t("voice.report")}</Text>
+          </Pressable>
         </View>
       )}
       {(extras.bookingType === "urgent" || extras.preferredSlot) && (

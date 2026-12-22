@@ -158,6 +158,8 @@ export default function JobDetailScreen({ route, navigation }: Props) {
           <VoicePlayer url={(job.voiceNote as NonNullable<api.VoiceNote>).url} seconds={(job.voiceNote as NonNullable<api.VoiceNote>).seconds} />
         </View>
       )}
+      {/* A pro reported a phone number / address in the voice note: it is hidden; tell the customer why. */}
+      {job.voiceRemoved === true && <Text style={{ color: colors.dangerSoft, fontSize: 13, lineHeight: 18, marginBottom: 10 }}>⚠️ {t("voice.removed")}</Text>}
       <View style={{ marginBottom: 8 }}>
         <JobWhenTag bookingType={job.bookingType as string | null} preferredDate={job.preferredDate as string | null} preferredSlot={job.preferredSlot as string | null} />
       </View>

@@ -3,8 +3,13 @@ import { signedUrl } from "@/lib/privateFiles";
 import { proVerificationOn, urgentBookingOn, voiceProblemOn } from "@/lib/features";
 
 /** Booking type, slot and voice note of a job for the apps and the admin panel (the voice note as a signed, expiring link). */
-export async function jobExtras(job: Pick<Job, "bookingType" | "preferredDate" | "preferredSlot" | "urgency" | "voiceNoteUrl" | "voiceNoteSeconds" | "urgentNoOfferAt">) {
-  const voiceUrl = voiceProblemOn() && job.voiceNoteUrl ? await signedUrl(job.voiceNoteUrl) : null;
+export async function jobExtras(
+  job: Pick<Job, "bookingType" | "preferredDate" | "preferredSlot" | "urgency" | "voiceNoteUrl" | "voiceNoteSeconds" | "urgentNoOfferAt"> & { voiceNoteRemovedAt?: Date | null },
+  opts: { admin?: boolean } = {},
+) {
+  // A voice note reported for a phone number / address is hidden from pros and the customer; admins still hear it.
+  const removed = Boolean(job.voiceNoteRemovedAt);
+  const voiceUrl = voiceProblemOn() && job.voiceNoteUrl && (!removed || opts.admin) ? await signedUrl(job.voiceNoteUrl) : null;
   return {
     // Older jobs: an emergency counts as urgent.
     bookingType: urgentBookingOn() ? (job.bookingType ?? (job.urgency === "EMERGENCY" ? "urgent" : null)) : null,
@@ -12,6 +17,7 @@ export async function jobExtras(job: Pick<Job, "bookingType" | "preferredDate" |
     preferredSlot: job.preferredSlot,
     voiceNote: voiceUrl ? { url: voiceUrl, seconds: job.voiceNoteSeconds ?? null } : null,
     urgentNoOffer: Boolean(job.urgentNoOfferAt),
+    voiceRemoved: removed,
   };
 }
 

@@ -134,6 +134,8 @@ export function VoiceRecorder({ value, onChange, label }: { value: VoiceValue; o
           )}
         </View>
       </Pressable>
+      {/* Phone numbers and addresses must not be spoken: pros get them only once an offer is accepted (pros can report it). */}
+      <Text style={[styles.warn, recording && { color: colors.dangerSoft }]}>⚠️ {t("voice.noContact")}</Text>
       {denied && <Text style={styles.note}>{t("voice.denied")}</Text>}
       {error && <Text style={styles.error}>{error}</Text>}
     </View>
@@ -153,5 +155,6 @@ const styles = StyleSheet.create({
   small: { borderWidth: 1, borderColor: colors.borderSoft, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
   smallText: { color: colors.textSecondary, fontSize: 12, fontWeight: "700" },
   note: { color: colors.textMuted, fontSize: 12, lineHeight: 17 },
+  warn: { color: colors.accent, fontSize: 12, lineHeight: 17, fontWeight: "700" },
   error: { color: colors.dangerSoft, fontSize: 12 },
 });

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { ConfirmBidButton } from "./ConfirmBidButton";
+import { VoiceNoteControl } from "./VoiceNoteControl";
 import { jobExtras } from "@/lib/jobView";
 import { SLOT_LABELS, slotDayLabel } from "@/lib/dispatch";
 import { whatsappDigits } from "@/lib/phone";
@@ -27,7 +28,8 @@ export default async function AdminJobDetailPage({ params }: { params: Promise<{
   if (!job) notFound();
 
   const adminPosted = Boolean(job.postedByAdminId);
-  const extras = await jobExtras(job);
+  const extras = await jobExtras(job, { admin: true });
+  const removedForCustomer = extras.voiceRemoved ? await prisma.job.count({ where: { customerId: job.customerId, voiceNoteRemovedAt: { not: null } } }) : 0;
   const settings = await prisma.siteSettings.findUnique({ where: { id: "singleton" }, select: { storeUrlCustomer: true } });
   const site = (process.env.NEXT_PUBLIC_APP_URL || "https://www.servigic.com").replace(/\/$/, "");
   // "Send the customer the app link": opens WhatsApp to the customer with the install + track message (no WhatsApp API).
@@ -88,8 +90,15 @@ export default async function AdminJobDetailPage({ params }: { params: Promise<{
         {extras.voiceNote && (
           <div className="sm:col-span-2">
             <div className="text-xs uppercase tracking-wide text-text-muted">Voice note{extras.voiceNote.seconds ? ` (${extras.voiceNote.seconds} s)` : ""}</div>
+            {extras.voiceRemoved && (
+              <div className="mt-1 text-xs font-bold text-danger">
+                Hidden from pros and the customer ({job.voiceNoteReportedBy?.startsWith("admin:") ? "by an admin" : "reported by a pro: phone number / address"}).
+                {removedForCustomer > 1 && ` This customer has had ${removedForCustomer} voice notes removed.`}
+              </div>
+            )}
             {/* preload="none": nothing is downloaded until the admin presses play. The link expires after an hour. */}
             <audio controls preload="none" src={extras.voiceNote.url} className="mt-1 w-full max-w-md" />
+            <VoiceNoteControl jobId={job.id} removed={extras.voiceRemoved} />
           </div>
         )}
         {job.photos.length > 0 && (

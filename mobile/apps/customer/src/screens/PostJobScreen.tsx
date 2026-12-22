@@ -110,6 +110,7 @@ export default function PostJobScreen({ navigation, route }: Props) {
           setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
           setPinSet(true);
           moveMap(pos.coords.latitude, pos.coords.longitude);
+          fillFromPin(pos.coords.latitude, pos.coords.longitude);
         }
       } catch {
         // keep the default pin
@@ -146,6 +147,30 @@ export default function PostJobScreen({ navigation, route }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The area and exact address follow the pin: when the pin moves (map tap, drag, GPS), both are worked out again for the
+  // new spot, so an address searched earlier ("Rabia City") never stays on a job whose pin is somewhere else. Text the
+  // customer typed by hand is kept. When the new spot has no readable address the old one is cleared (the customer types it).
+  const areaTyped = useRef(false);
+  const addrTyped = useRef(false);
+  const geoSeq = useRef(0);
+  async function fillFromPin(lat: number, lng: number) {
+    const seq = ++geoSeq.current;
+    let area = "";
+    let addr = "";
+    try {
+      const [place] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+      if (place) {
+        addr = [place.streetNumber, place.street, place.district ?? place.subregion, place.city].filter(Boolean).join(", ");
+        area = place.district ?? place.subregion ?? "";
+      }
+    } catch {
+      // No geocoder / no permission: the stale text is still cleared below.
+    }
+    if (seq !== geoSeq.current) return; // the pin moved again meanwhile
+    if (!areaTyped.current) setAreaLabel(area);
+    if (!addrTyped.current) setExactAddress(addr);
+  }
+
   async function useMyLocation() {
     const { status } = await Location.requestForegroundPermissionsAsync();
     if (status !== "granted") return;
@@ -156,17 +181,10 @@ export default function PostJobScreen({ navigation, route }: Props) {
       setCoords({ lat: latitude, lng: longitude });
       setPinSet(true);
       moveMap(latitude, longitude);
-      try {
-        const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
-        if (place) {
-          const formatted = [place.streetNumber, place.street, place.district ?? place.subregion, place.city].filter(Boolean).join(", ");
-          if (formatted) setExactAddress(formatted);
-          if (!areaLabel && (place.district || place.subregion)) setAreaLabel(place.district ?? place.subregion ?? "");
-        }
-      } catch {
-        // Reverse geocoding is best-effort — coords are already set above,
-        // so the job can still be posted even if we can't produce a label.
-      }
+      // "Use my location" is a fresh start: both fields come from the GPS spot.
+      areaTyped.current = false;
+      addrTyped.current = false;
+      await fillFromPin(latitude, longitude);
     } finally {
       setLocating(false);
     }
@@ -437,8 +455,12 @@ export default function PostJobScreen({ navigation, route }: Props) {
             setCoords({ lat: pl.lat, lng: pl.lng });
             setPinSet(true);
             moveMap(pl.lat, pl.lng);
-            if (pl.address) setExactAddress(pl.address);
-            if (pl.area && !areaLabel) setAreaLabel(pl.area);
+            // A searched place replaces both fields (and cancels a pin lookup still running).
+            geoSeq.current++;
+            areaTyped.current = false;
+            addrTyped.current = false;
+            setExactAddress(pl.address ?? "");
+            setAreaLabel(pl.area ?? "");
           }}
         />
         <View style={[styles.mapBox, pinOutside && { borderColor: colors.dangerSoft }]}>
@@ -450,8 +472,10 @@ export default function PostJobScreen({ navigation, route }: Props) {
             initialRegion={{ latitude: coords.lat, longitude: coords.lng, latitudeDelta: 0.03, longitudeDelta: 0.03 }}
             toolbarEnabled={false}
             onPress={(e) => {
-              setCoords({ lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude });
+              const { latitude, longitude } = e.nativeEvent.coordinate;
+              setCoords({ lat: latitude, lng: longitude });
               setPinSet(true);
+              fillFromPin(latitude, longitude);
             }}
           >
             {pinSet && (
@@ -459,7 +483,11 @@ export default function PostJobScreen({ navigation, route }: Props) {
                 coordinate={{ latitude: coords.lat, longitude: coords.lng }}
                 draggable
                 pinColor={colors.accent}
-                onDragEnd={(e) => setCoords({ lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude })}
+                onDragEnd={(e) => {
+                  const { latitude, longitude } = e.nativeEvent.coordinate;
+                  setCoords({ lat: latitude, lng: longitude });
+                  fillFromPin(latitude, longitude);
+                }}
               />
             )}
           </MapView>
@@ -468,8 +496,20 @@ export default function PostJobScreen({ navigation, route }: Props) {
           {pinOutside ? t("post.pinOutside") : !pinSet ? t("post.pinNeeded") : t("post.mapHint")}
         </Text>
 
-        <Field label={t("post.area")} placeholder={areaExample(userCity, lang) ? t("post.areaPlaceholder", { area: areaExample(userCity, lang) ?? "" }) : t("post.areaPlaceholderPlain")} value={areaLabel} onChangeText={setAreaLabel} />
-        <Field label={`${t("post.exactAddress")} 🔒`} value={exactAddress} onChangeText={setExactAddress} />
+        <Field label={t("post.area")} placeholder={areaExample(userCity, lang) ? t("post.areaPlaceholder", { area: areaExample(userCity, lang) ?? "" }) : t("post.areaPlaceholderPlain")} value={areaLabel}
+          onChangeText={(v) => {
+            areaTyped.current = v.trim().length > 0;
+            setAreaLabel(v);
+          }}
+        />
+        <Field
+          label={`${t("post.exactAddress")} 🔒`}
+          value={exactAddress}
+          onChangeText={(v) => {
+            addrTyped.current = v.trim().length > 0;
+            setExactAddress(v);
+          }}
+        />
         <Pressable onPress={useMyLocation} disabled={locating} style={{ marginBottom: 18 }}>
           <Text style={{ color: colors.accent, fontWeight: "700" }}>{locating ? t("post.locating") : `📍 ${t("post.useLocation")}`}</Text>
         </Pressable>

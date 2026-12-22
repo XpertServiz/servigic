@@ -146,6 +146,7 @@ export default async function AdminJobsPage({ searchParams }: { searchParams: Pr
                   </Link>
                   {j.postedByAdminId && <span className="ml-2 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-bold text-accent">ADMIN</span>}
                   {j.voiceNoteUrl && <span className="ml-2 text-xs" title="Has a voice note">🎙️</span>}
+                  {j.voiceNoteRemovedAt && <span className="ml-2 rounded-full border border-danger/40 bg-danger/10 px-2 py-0.5 text-[10px] font-bold text-danger">VOICE REPORTED</span>}
                   {j.urgentNoOfferAt && j._count.bids === 0 && <span className="ml-2 rounded-full border border-danger/40 bg-danger/10 px-2 py-0.5 text-[10px] font-bold text-danger">NO OFFER YET</span>}
                 </td>
                 <td className="p-4 text-text-muted">{j.customer.name}</td>

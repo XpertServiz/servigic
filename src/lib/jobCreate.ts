@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { encodeGeohash } from "@/lib/geo";
+import { encodeGeohash, haversineKm } from "@/lib/geo";
+import { matchAreaByPoint, matchAreaByText } from "@/lib/areas";
 import { dispatchJob } from "@/lib/dispatch";
 import type { z } from "zod";
 import type { createJobSchema } from "@/lib/validation/job";
@@ -34,6 +35,8 @@ export async function createAndDispatchJob(customerId: string, data: NewJobInput
     if (beforeStart < biddingClosesAt) biddingClosesAt = new Date(Math.max(beforeStart.getTime(), Date.now() + 30 * 60 * 1000));
   }
 
+  const areaLabel = await areaLabelForPin(data.city, data.areaLabel, data.lat, data.lng);
+
   const job = await prisma.job.create({
     data: {
       customerId,
@@ -47,7 +50,7 @@ export async function createAndDispatchJob(customerId: string, data: NewJobInput
       scheduledAt: data.scheduledAt ? new Date(data.scheduledAt) : undefined,
       scheduledWindowMins: data.urgency === "SCHEDULED" && data.scheduledAt ? (data.scheduledWindowMins ?? 60) : undefined,
       city: data.city,
-      areaLabel: data.areaLabel,
+      areaLabel,
       exactAddress: data.exactAddress,
       lat: data.lat,
       lng: data.lng,
@@ -63,4 +66,22 @@ export async function createAndDispatchJob(customerId: string, data: NewJobInput
 
   const dispatchedCount = await dispatchJob(job);
   return { job, dispatchedCount: dispatchedCount ?? 0 };
+}
+
+/**
+ * The area name pros see must match the pin. Older Customer apps kept an area from an earlier address search after the
+ * pin was moved ("Rabia City" on a pin in another part of town). When the typed area is one of our known areas lying more
+ * than 5 km from the pin, and the pin is in another known area, the pin's area is used instead. Anything else is kept.
+ */
+async function areaLabelForPin(city: string, label: string, lat: number, lng: number): Promise<string> {
+  try {
+    const areas = await prisma.area.findMany({ where: { city: { name: { equals: city, mode: "insensitive" } } } });
+    if (areas.length === 0) return label;
+    const typed = matchAreaByText(label, areas);
+    if (!typed || typed.lat == null || typed.lng == null || haversineKm(lat, lng, typed.lat, typed.lng) <= 5) return label;
+    const atPin = matchAreaByPoint(lat, lng, areas);
+    return atPin && atPin.id !== typed.id ? atPin.name : label;
+  } catch {
+    return label;
+  }
 }

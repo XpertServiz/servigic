@@ -621,6 +621,10 @@ model Job {
   // Voice description from the Customer app (m4a, max 60 s / 1 MB, private file: the apps get a signed link that expires).
   voiceNoteUrl        String?
   voiceNoteSeconds    Int?
+  // A pro reported a phone number / address in the voice note: hidden from pros and the customer from then on (the file
+  // stays for admins, who can restore it). Who reported it.
+  voiceNoteRemovedAt  DateTime?
+  voiceNoteReportedBy String?
   voiceNoteTranscript String? // phase 2: speech-to-text, not filled yet
   // Normal | urgent booking (new apps). normal = a day + a part of the day; urgent = as soon as possible.
   // The existing urgency / scheduledAt fields are filled too, so older apps and the reminders keep working.

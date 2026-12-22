@@ -746,3 +746,8 @@ export function guaranteeAction(claimId: string, body: GuaranteeActionBody) {
 export function getMyGuaranteeClaims() {
   return request<{ claims: { id: string; status: GuaranteeClaim["status"]; title: string; areaLabel: string; respondBy: string; reassigned: boolean }[] }>("/api/mobile/guarantee");
 }
+
+/** The customer said a phone number / address in the job's voice note: hides it from all pros and tells the customer. */
+export async function reportVoiceNote(jobId: string) {
+  return request<{ ok: true; already?: boolean }>(`/api/mobile/provider/jobs/${jobId}/report-voice`, { method: "POST" });
+}
