@@ -388,6 +388,7 @@ export const en = {
   "myjobs.noBookedSub": "Accepted bids will show up here.",
   "myjobs.noCompleted": "No completed jobs yet",
   "myjobs.bids": "{n} bids",
+  "myjobs.closed": "Closed · tap to reopen",
   "bids.title": "Bids ({n})",
   "bids.sortPrice": "Price",
   "bids.sortRating": "Rating",

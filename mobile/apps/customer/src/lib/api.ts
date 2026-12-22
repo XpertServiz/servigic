@@ -239,7 +239,7 @@ export function createJob(input: Record<string, unknown>) {
 }
 
 export function getMyJobs() {
-  return request<{ jobs: { id: string; title: string; status: string; areaLabel: string; category: { icon: string; name: string }; _count: { bids: number } }[] }>(
+  return request<{ jobs: { id: string; title: string; status: string; areaLabel: string; createdAt?: string; category: { icon: string; name: string }; _count: { bids: number } }[] }>(
     "/api/jobs?scope=mine"
   );
 }

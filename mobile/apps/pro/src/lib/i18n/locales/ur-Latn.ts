@@ -342,6 +342,7 @@ export const urLatn: Partial<Record<TKey, string>> = {
   "myjobs.noBookedSub": "Accept kiye gaye offers yahan nazar ayenge.",
   "myjobs.noCompleted": "Abhi koi mukammal job nahi",
   "myjobs.bids": "{n} offers",
+  "myjobs.closed": "Band ho gayi · dobara kholne ke liye dabayein",
   "bids.title": "Offers ({n})",
   "bids.sortPrice": "Qeemat",
   "bids.sortRating": "Rating",

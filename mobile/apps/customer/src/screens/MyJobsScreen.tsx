@@ -56,7 +56,15 @@ export default function MyJobsScreen({ navigation }: Props) {
     ],
     [bookings, jobs],
   );
-  const openList = useMemo(() => jobs.filter((j) => j.status === "OPEN"), [jobs]);
+  // Open requests, then requests that closed in the last 7 days without a pro (tap one to reopen it and still accept
+  // an offer that came in late), so a closed request never just disappears.
+  const openList = useMemo(() => {
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    return [
+      ...jobs.filter((j) => j.status === "OPEN"),
+      ...jobs.filter((j) => j.status === "EXPIRED" && (!j.createdAt || new Date(j.createdAt).getTime() > weekAgo)),
+    ];
+  }, [jobs]);
 
   const segments: { value: Segment; label: string }[] = [
     { value: "OPEN", label: t("myjobs.open") },
@@ -92,6 +100,7 @@ export default function MyJobsScreen({ navigation }: Props) {
                   <Badge label={t("myjobs.bids", { n: item._count.bids })} tone="accent" />
                 </View>
                 <Text style={{ color: colors.textMuted, marginTop: 4, fontSize: 12 }}>{item.areaLabel}</Text>
+                {item.status === "EXPIRED" && <Text style={{ color: colors.dangerSoft, marginTop: 4, fontSize: 12, fontWeight: "700" }}>{t("myjobs.closed")}</Text>}
               </Card>
             </Pressable>
           )}

@@ -52,10 +52,10 @@ export async function warnRequestsClosingSoon(now = new Date()): Promise<number>
     await notify({
       userId: job.customerId,
       type: "STATUS_UPDATE",
-      title: job._count.bids > 0 ? "Choose a pro before your request closes" : "Your request closes soon",
+      title: job._count.bids > 0 ? "Pro ka offer intezar kar raha hai" : "Your request closes soon",
       body:
         job._count.bids > 0
-          ? `"${job.title}" closes in about ${mins} minutes. Open it and accept a bid, or keep it open longer.`
+          ? `"${job.title}": sirf ${mins} minute baqi. Abhi offer accept karein. (A pro's offer is waiting - about ${mins} minutes left to accept it.)`
           : `No pro is available yet for "${job.title}". It closes in about ${mins} minutes because no pros are free right now. Keep it open and we will tell you as soon as one is.`,
       linkUrl: `/jobs/${job.id}`,
       pushData: { jobId: job.id, closingSoon: true },

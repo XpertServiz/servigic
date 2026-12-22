@@ -352,6 +352,7 @@ export const ur: Partial<Record<TKey, string>> = {
   "myjobs.noBookedSub": "قبول شدہ بولیاں یہاں نظر آئیں گی۔",
   "myjobs.noCompleted": "ابھی کوئی مکمل کام نہیں",
   "myjobs.bids": "{n} بولیاں",
+  "myjobs.closed": "بند ہو گئی · دوبارہ کھولنے کے لیے دبائیں",
   "bids.title": "بولیاں ({n})",
   "bids.sortPrice": "قیمت",
   "bids.sortRating": "ریٹنگ",

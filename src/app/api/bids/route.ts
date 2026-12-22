@@ -10,6 +10,9 @@ import { faceBlock } from "@/lib/faceCheck";
 import { proServesJob, radiusLimitsFor } from "@/lib/dispatch";
 import { visitRangeFor } from "@/lib/visitCharge";
 
+/** After each new offer on an urgent job, the customer has at least this long to accept it. */
+const URGENT_OFFER_HOLD_MIN = 30;
+
 export async function POST(req: Request) {
   const auth = await requireRole("PROVIDER");
   if (!auth.ok) return auth.response;
@@ -115,6 +118,15 @@ export async function POST(req: Request) {
       urgentChargeIncluded: urgentChargeIncluded ?? false,
     },
   });
+
+  // Urgent jobs close 30 minutes after posting. An offer that arrives late would leave the customer only a few minutes
+  // to accept it, so every new offer keeps the job open for at least 30 more minutes (and re-arms the "closes soon" alert).
+  if (!alreadyBid && job.urgency === "EMERGENCY") {
+    const minClose = new Date(Date.now() + URGENT_OFFER_HOLD_MIN * 60 * 1000);
+    if (job.biddingClosesAt < minClose) {
+      await prisma.job.updateMany({ where: { id: jobId, status: "OPEN", biddingClosesAt: { lt: minClose } }, data: { biddingClosesAt: minClose, expiryWarnedAt: null } });
+    }
+  }
 
   // The customer's phone rings (own channel + sound) for the FIRST bid only. Later bids update the running count
   // on a quiet channel ("3 pros have bid") so a busy job does not ring again and again. A pro editing an existing
