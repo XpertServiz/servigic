@@ -17,6 +17,7 @@ import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { getDemoMoney } from "@/lib/money";
 import type { Locale } from "@/i18n/locales";
 import { ProEarlyAccess } from "@/components/prelaunch/ProEarlyAccess";
+import { ProApkDownload } from "@/components/landing/ProApkDownload";
 
 // Real count only — hidden below threshold rather than showing a fabricated
 // number (same rule ProofTicker follows: Master Brief §7A/§12, no fake stats).
@@ -58,11 +59,18 @@ export default async function ProLandingPage() {
               {t("title1")} <span className="text-gradient">{t("title2")}</span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-base text-text-muted md:text-lg">{t("sub")}</p>
-            <Button href="/signup?role=provider" size="lg" className="mt-8">
-              {t("cta")} <span aria-hidden className="rtl:rotate-180">→</span>
-            </Button>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <Button href="/signup?role=provider" size="lg">
+                {t("cta")} <span aria-hidden className="rtl:rotate-180">→</span>
+              </Button>
+              <a href="#download" className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.03] px-8 py-4 text-base font-semibold text-text hover:border-accent/60 hover:text-accent">
+                📲 {t("apk.jump")}
+              </a>
+            </div>
           </div>
         </section>
+
+        <ProApkDownload />
 
         <ProEarlyAccess />
 
