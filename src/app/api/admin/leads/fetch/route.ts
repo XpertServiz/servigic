@@ -54,6 +54,11 @@ export async function POST(req: Request) {
   const existingPhones = new Set(existing.map((e) => e.phone));
   const toCreate = candidates.filter((c) => !existingPhones.has(c.phone));
 
+  // Leads saved earlier without an area get this search's area, so the Area filter finds them.
+  if (area && existingPhones.size > 0) {
+    await prisma.lead.updateMany({ where: { phone: { in: [...existingPhones] }, areaLabel: null }, data: { areaLabel: area } });
+  }
+
   const result = await prisma.lead.createMany({
     data: toCreate.map((c) => ({
       businessName: c.name,

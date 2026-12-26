@@ -12,6 +12,15 @@ import { PhoneSearch, leadMatches } from "./PhoneSearch";
 const STATUSES = ["NEW", "CONTACTED", "INTERESTED", "ONBOARDED", "NOT_INTERESTED", "CALLBACK"] as const;
 const PAGE_SIZE = 50;
 
+// "Gulshan-e-Iqbal", "gulshan e iqbal" and "Gulshan-e-Iqbal Block 13" all compare the same way.
+const squash = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/** True when the lead's saved area, or its Google address, mentions the typed area. */
+function leadInArea(l: Pick<Lead, "areaLabel" | "areaRaw" | "addressText" | "notes">, area: string): boolean {
+  const q = squash(area);
+  if (!q) return true;
+  return [l.areaLabel, l.areaRaw, l.addressText, l.notes].some((v) => squash(v).includes(q));
+}
+
 type AiResult = { priorityScore: number; likelySoloOperator: boolean; outreachMessage: string };
 
 export function LeadsClient({ initialLeads, aiQualifierEnabled, places, fetchPaused = false }: { initialLeads: Lead[]; aiQualifierEnabled: boolean; places: LeadPlaceCountry[]; fetchPaused?: boolean }) {
@@ -37,13 +46,21 @@ export function LeadsClient({ initialLeads, aiQualifierEnabled, places, fetchPau
   const [filterTrade, setFilterTrade] = useState<(typeof TRADES)[number] | "ALL">("ALL");
   const [filterCity, setFilterCity] = useState<string | "ALL">("ALL");
   const [filterStatus, setFilterStatus] = useState<(typeof STATUSES)[number] | "ALL">("ALL");
+  const [filterArea, setFilterArea] = useState("");
+  // Area choices: the known areas of the chosen city (or of every city) plus any area already saved on a lead.
+  const filterAreaOptions = useMemo(() => {
+    const cities = places.flatMap((c) => c.cities).filter((c) => filterCity === "ALL" || c.name.toLowerCase() === filterCity.toLowerCase());
+    const names = new Set<string>(cities.flatMap((c) => c.areas));
+    for (const l of initialLeads) if (l.areaLabel && (filterCity === "ALL" || l.city === filterCity)) names.add(l.areaLabel);
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [places, initialLeads, filterCity]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // Search by phone number (0345..., +92345..., 345...) or business name.
   const [phoneQuery, setPhoneQuery] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
   // The page belongs to the filter combination it was chosen under: changing a filter falls back to page 1
   // without needing an effect to reset it.
-  const filterKey = `${filterTrade}|${filterCity}|${filterStatus}|${phoneQuery}`;
+  const filterKey = `${filterTrade}|${filterCity}|${filterArea}|${filterStatus}|${phoneQuery}`;
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
 
   const filteredLeads = useMemo(
@@ -53,9 +70,10 @@ export function LeadsClient({ initialLeads, aiQualifierEnabled, places, fetchPau
           (filterTrade === "ALL" || l.trade === filterTrade) &&
           (filterCity === "ALL" || l.city === filterCity) &&
           (filterStatus === "ALL" || l.status === filterStatus) &&
+          leadInArea(l, filterArea) &&
           leadMatches(l, phoneQuery)
       ),
-    [initialLeads, filterTrade, filterCity, filterStatus, phoneQuery]
+    [initialLeads, filterTrade, filterCity, filterArea, filterStatus, phoneQuery]
   );
 
   const totalPages = Math.max(1, Math.ceil(filteredLeads.length / PAGE_SIZE));
@@ -322,6 +340,26 @@ export function LeadsClient({ initialLeads, aiQualifierEnabled, places, fetchPau
           </select>
         </div>
         <div>
+          <label className="mb-1 block text-xs font-semibold text-text-muted">Filter: Area (pick or type)</label>
+          <div className="flex items-center gap-1 rounded-[8px] border border-border-subtle bg-bg-elevated-2 px-3 focus-within:border-accent">
+            <input
+              list="lead-filter-areas"
+              value={filterArea}
+              onChange={(e) => setFilterArea(e.target.value)}
+              placeholder="All areas"
+              className="w-40 bg-transparent py-2 text-sm outline-none"
+            />
+            {filterArea && (
+              <button type="button" onClick={() => setFilterArea("")} className="text-xs text-text-muted hover:text-text" aria-label="Clear area">
+                ✕
+              </button>
+            )}
+          </div>
+          <datalist id="lead-filter-areas">
+            {filterAreaOptions.map((a) => <option key={a} value={a} />)}
+          </datalist>
+        </div>
+        <div>
           <label className="mb-1 block text-xs font-semibold text-text-muted">Filter: Status</label>
           <select
             value={filterStatus}
@@ -421,6 +459,7 @@ export function LeadsClient({ initialLeads, aiQualifierEnabled, places, fetchPau
                   <td className="p-4 text-text-muted">{lead.phone}</td>
                   <td className="p-4 text-text-muted">
                     {TRADE_LABELS[lead.trade]?.name} · {lead.city}
+                    {lead.areaLabel && <span className="block text-xs">{lead.areaLabel}</span>}
                   </td>
                   <td className="p-4 whitespace-nowrap text-text-muted">
                     {new Date(lead.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
