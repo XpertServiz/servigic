@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/requireRole";
 import { getTimelineDurationMinutes } from "@/lib/jobDuration";
 import { getPaymentMode } from "@/lib/featureFlags";
-import { computeRevealStage } from "@/lib/reveal";
+import { computeRevealStage, contactStage, phoneVisible } from "@/lib/reveal";
 import { cancelFeeRates, feeFor } from "@/lib/cancelFee";
 import { visitView } from "@/lib/visitCharge";
 import { claimView, guaranteeWindow } from "@/lib/guarantee";
@@ -88,7 +88,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         : isCustomer
           ? `Pro #${booking.providerProfile.serialNumber}`
           : "Customer",
-      otherPartyPhone: unlocked ? (isCustomer ? booking.providerUser.phone : booking.customer.phone) : null,
+      otherPartyPhone: unlocked && phoneVisible(booking.status) ? (isCustomer ? booking.providerUser.phone : booking.customer.phone) : null,
       // The pro's photo, shown to the customer together with his name and number (when he is on the way), so the customer
       // recognises him at the door. Plus his verification level and rating.
       proPhotoUrl: unlocked && isCustomer ? booking.providerProfile.selfieUrl : null,
@@ -99,7 +99,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       guarantee: guaranteeOn() ? { ...guaranteeWindow(booking, Boolean(booking.guaranteeClaim)), claim: await claimView(booking.guaranteeClaim) } : null,
       proRating: isCustomer ? { avg: booking.providerProfile.ratingAvg, count: booking.providerProfile.ratingCount } : null,
       hasReview: isCustomer ? Boolean(booking.review) : Boolean(booking.customerReview),
-      revealStage,
+      // After the job is done the contact card closes (number hidden), see lib/reveal.ts.
+      revealStage: contactStage(booking.status, booking.job.urgency),
       // Back-compat alias — migrate every reader off this in favor of
       // revealStage; kept only so any not-yet-updated client doesn't hard-break.
       unlocked,

@@ -5,7 +5,7 @@ import { runExpirySweep } from "@/lib/expiry";
 import { detectMarket } from "@/lib/geoDetect";
 import { getTimelineDurationMinutes } from "@/lib/jobDuration";
 import { getPaymentMode } from "@/lib/featureFlags";
-import { computeRevealStage } from "@/lib/reveal";
+import { computeRevealStage, contactStage, phoneVisible } from "@/lib/reveal";
 import { BookingDetailClient } from "./BookingDetailClient";
 
 export default async function CustomerBookingPage({ params }: { params: Promise<{ id: string }> }) {
@@ -48,12 +48,12 @@ export default async function CustomerBookingPage({ params }: { params: Promise<
         jobLat: booking.job.lat,
         jobLng: booking.job.lng,
         providerName: unlocked ? booking.providerUser.name : `Pro #${booking.providerProfile.serialNumber}`,
-        providerPhone: unlocked ? booking.providerUser.phone : null,
+        providerPhone: unlocked && phoneVisible(booking.status) ? booking.providerUser.phone : null,
         paymentDeadline: booking.paymentDeadline?.toISOString() ?? null,
         payment: booking.payment ? { status: booking.payment.status } : null,
         hasReview: Boolean(booking.review),
         dispute: booking.dispute ? { resolution: booking.dispute.resolution } : null,
-        revealStage,
+        revealStage: contactStage(booking.status, booking.job.urgency),
         unlocked,
         totalDurationMinutes: getTimelineDurationMinutes(booking.timeline, "CONFIRMED", "COMPLETED"),
         workDurationMinutes: getTimelineDurationMinutes(booking.timeline, "WORKING", "DONE"),

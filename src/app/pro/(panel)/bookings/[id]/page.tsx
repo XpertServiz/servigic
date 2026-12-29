@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { computeRevealStage } from "@/lib/reveal";
+import { computeRevealStage, contactStage, phoneVisible } from "@/lib/reveal";
 import { ProviderBookingClient } from "./ProviderBookingClient";
 
 export default async function ProviderBookingPage({ params }: { params: Promise<{ id: string }> }) {
@@ -38,9 +38,9 @@ export default async function ProviderBookingPage({ params }: { params: Promise<
         jobLat: booking.job.lat,
         jobLng: booking.job.lng,
         customerName: unlocked ? booking.customer.name : "Customer",
-        customerPhone: unlocked ? booking.customer.phone : null,
+        customerPhone: unlocked && phoneVisible(booking.status) ? booking.customer.phone : null,
         hasReview: Boolean(booking.customerReview),
-        revealStage,
+        revealStage: contactStage(booking.status, booking.job.urgency),
         unlocked,
         visitChargePKR: booking.visitChargePKR,
         visit: booking.visitCharge ? { status: booking.visitCharge.status, chargePKR: booking.visitCharge.chargePKR, bidPricePKR: booking.visitCharge.bidPricePKR, askedPricePKR: booking.visitCharge.askedPricePKR, note: booking.visitCharge.note, customerReason: booking.visitCharge.customerReason, proReason: booking.visitCharge.proReason } : null,
