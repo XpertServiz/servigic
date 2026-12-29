@@ -16,6 +16,7 @@ import * as api from "./src/lib/api";
 import { runtimeTradeNames } from "./src/lib/status";
 import { TermsGate } from "./src/components/TermsGate";
 import { FaceGate } from "./src/components/FaceGate";
+import { LocationConsentHost } from "./src/lib/locationConsent";
 import { configureApiClient } from "./src/lib/api";
 import { initAds } from "./src/lib/ads";
 import { hasVoiceAsset, playVoiceAlert, voiceEventForPushType } from "./src/lib/voiceAlerts";
@@ -87,6 +88,7 @@ export default function App() {
             <RootNavigator />
             <TermsGate />
             <FaceGate />
+            <LocationConsentHost />
           </AuthProvider>
         </UpdateGate>
       </I18nProvider>

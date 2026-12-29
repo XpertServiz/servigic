@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView, Pressable, Linking, StyleSheet, Switch, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
+import { ensureLocationPermission } from "../lib/locationConsent";
 import * as ImagePicker from "expo-image-picker";
 import * as api from "../lib/api";
 import { useFeatures } from "../components/AppNotices";
@@ -57,7 +58,6 @@ export default function ProfileScreen() {
   const [cnicUrl, setCnicUrl] = useState("");
   const [selfieUrl, setSelfieUrl] = useState("");
   const [policeCertUrl, setPoliceCertUrl] = useState("");
-  const [payoutAccount, setPayoutAccount] = useState("");
   const [saving, setSaving] = useState(false);
   const [verificationLevel, setVerificationLevel] = useState(0);
   // Verified / Police verified badges (shown to customers on the profile and on every offer).
@@ -121,7 +121,6 @@ export default function ProfileScreen() {
         setCnicUrl((p.cnicUrl as string) ?? "");
         setSelfieUrl((p.selfieUrl as string) ?? "");
         setPoliceCertUrl((p.policeCertUrl as string) ?? "");
-        setPayoutAccount((p.payoutAccount as string) ?? "");
         setVerificationLevel((p.verificationLevel as number) ?? 0);
         setPolice({ at: (p.policeVerifiedAt as string | null) ?? null, rejected: (p.policeRejectedReason as string | null) ?? null });
         setRatingAvg((p.ratingAvg as number) ?? 0);
@@ -154,8 +153,7 @@ export default function ProfileScreen() {
   }
 
   async function useMyLocation() {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== "granted") return;
+    if (!(await ensureLocationPermission())) return;
     const pos = await Location.getCurrentPositionAsync({});
     setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
   }
@@ -184,8 +182,6 @@ export default function ProfileScreen() {
         cnicUrl: cnicUrl || undefined,
         selfieUrl: selfieUrl || undefined,
         policeCertUrl: policeCertUrl || undefined,
-        payoutMethod: "EASYPAISA",
-        payoutAccount,
         agreementAccepted: true,
         ...(ocr ? { cnicOcr: ocr } : {}),
       });
@@ -442,7 +438,6 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
 
-          <Field label={t("account.payoutAccount", words)} value={payoutAccount} onChangeText={setPayoutAccount} />
           <Button title={t("account.save")} onPress={save} loading={saving} />
         </View>
       )}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, ScrollView, Pressable, Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
+import { ensureLocationPermission } from "../lib/locationConsent";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { JobsStackParamList } from "../navigation/RootNavigator";
@@ -101,9 +102,11 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
     if (status !== "ON_MY_WAY") return;
 
     let cancelled = false;
+    // Asked once when the trip starts (explanation screen first); the 45-second pings only check, never ask again.
+    let allowed: Promise<boolean> = ensureLocationPermission();
     async function sendPing() {
-      const { status: perm } = await Location.requestForegroundPermissionsAsync();
-      if (perm !== "granted" || cancelled) return;
+      if (!(await allowed) || cancelled) return;
+      allowed = Promise.resolve(true);
       const pos = await Location.getCurrentPositionAsync({});
       if (cancelled) return;
       const lat = pos.coords.latitude;

@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { View, Text, StyleSheet, Pressable, Animated, Easing } from "react-native";
 import MapView, { Circle, Marker } from "react-native-maps";
 import * as Location from "expo-location";
+import { ensureLocationPermission } from "../lib/locationConsent";
 import { useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as api from "../lib/api";
@@ -86,8 +87,8 @@ export default function HomeScreen() {
 
   useEffect(() => {
     (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") return;
+      // Explanation screen first (only if not granted yet); "Not now" keeps the map on the saved work area.
+      if (!(await ensureLocationPermission({ auto: true }))) return;
       const pos = await Location.getCurrentPositionAsync({});
       const here = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
       setMe(here);
