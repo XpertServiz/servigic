@@ -5,7 +5,8 @@ export const PREFERRED_SLOTS = ["MORNING", "AFTERNOON", "EVENING", "NIGHT"] as c
 const jobFields = z.object({
   categoryId: z.string().cuid(),
   subServiceId: z.string().cuid().optional(),
-  title: z.string().trim().min(5).max(120),
+  // Optional with a voice note: the server then names the job after the service (see jobCreate.ts). Older apps always send one.
+  title: z.string().trim().max(120).default(""),
   // Optional when the job has a voice note or a photo (see the check below). Older apps always send 10+ characters.
   description: z.string().trim().max(1000).default(""),
   photos: z.array(z.string().url()).max(6).default([]),
@@ -34,6 +35,9 @@ const jobFields = z.object({
 
 // A job needs at least one of: a description (10+ characters on its own), a voice note, a photo.
 export const createJobSchema = jobFields.superRefine((d, ctx) => {
+  if (d.title.length < 5 && !d.voiceNoteUrl) {
+    ctx.addIssue({ code: "custom", path: ["title"], message: "Add a short title (at least 5 characters), or record a voice note." });
+  }
   const hasMedia = Boolean(d.voiceNoteUrl) || d.photos.length > 0;
   if (!hasMedia && d.description.length < 10) {
     ctx.addIssue({ code: "custom", path: ["description"], message: "Describe the problem (at least 10 characters), or add a voice note or a photo." });

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
+import * as ImageManipulator from "expo-image-manipulator";
 import * as api from "../lib/api";
 import { countryWord, useMarketConfig } from "../lib/market";
 import { Button } from "../components/ui";
@@ -67,8 +68,10 @@ export default function KycOnboardingScreen({ onSubmitted, rejectedReason }: { o
     try {
       // Read the ID on-device while it uploads: it only pre-fills the reviewer's
       // screen. A person still approves every Pro.
+      // Made smaller first: the server takes at most 4 MB a photo, and a phone camera can make bigger ones.
+      const small = await ImageManipulator.manipulateAsync(asset.uri, [{ resize: { width: kind === "selfie" ? 1080 : 1600 } }], { compress: 0.75, format: ImageManipulator.SaveFormat.JPEG }).catch(() => null);
       const [url, read] = await Promise.all([
-        api.uploadFile(asset.uri, asset.fileName ?? "doc.jpg", asset.mimeType ?? "image/jpeg"),
+        small ? api.uploadFile(small.uri, `${kind}.jpg`, "image/jpeg") : api.uploadFile(asset.uri, asset.fileName ?? "doc.jpg", asset.mimeType ?? "image/jpeg"),
         kind === "cnic" ? readIdCard(asset.uri) : Promise.resolve(null),
       ]);
       if (kind === "cnic") setOcr(read);

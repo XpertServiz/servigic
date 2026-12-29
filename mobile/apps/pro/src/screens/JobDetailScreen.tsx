@@ -6,6 +6,8 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { JobsStackParamList } from "../navigation/RootNavigator";
 import * as api from "../lib/api";
 import { VoicePlayer } from "../components/VoicePlayer";
+import { VoiceRecorder, type VoiceValue } from "../components/VoiceRecorder";
+import { useFeatures } from "../components/AppNotices";
 import { JobWhenTag } from "../components/JobTags";
 import { FairPriceLine } from "../components/FairPriceLine";
 import { Button, Card, Field } from "../components/ui";
@@ -53,6 +55,11 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   const [visitCharge, setVisitCharge] = useState(0);
   // Urgent job: the pro may say the price includes an urgent charge (shown to the customer; nothing is added automatically).
   const [urgentCharge, setUrgentCharge] = useState(false);
+  // "Price after visit": no price in the bid; the pro names it at the home and the customer accepts it before work starts.
+  const [priceAfterVisit, setPriceAfterVisit] = useState(false);
+  // Optional voice note to the customer with the bid (max 60 s).
+  const [voice, setVoice] = useState<VoiceValue>(null);
+  const features = useFeatures();
   const [busy, setBusy] = useState(false);
   const [winHint, setWinHint] = useState<{ winProbability: number; isHeuristic: boolean } | null>(null);
   const [online, setOnlineState] = useState(true);
@@ -93,6 +100,14 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         setPartsNote((data.myBid as { estimatedPartsNote?: string | null }).estimatedPartsNote ?? "");
         setVisitCharge((data.myBid as { visitChargePKR?: number }).visitChargePKR ?? 0);
         setUrgentCharge(Boolean((data.myBid as { urgentChargeIncluded?: boolean }).urgentChargeIncluded));
+        const pav = (data.myBid as { priceAfterVisit?: boolean | null }).priceAfterVisit === true;
+        setPriceAfterVisit(pav);
+        if (pav) {
+          // A price-after-visit bid is stored with price 0: start the stepper from the offer / usual price if he switches back.
+          const offered = Number(data.job.budgetPKR) || 0;
+          const guided = (data.job.guide as { suggested?: number } | null)?.suggested ?? 0;
+          setPrice(offered > 0 ? offered : guided > 0 ? guided : 1500);
+        }
       }
     });
   }, [jobId, navigation]);
@@ -100,7 +115,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
   useFocusEffect(load);
 
   useEffect(() => {
-    if (!price || !eta || price <= 0 || Number(eta) <= 0) {
+    if (priceAfterVisit || !price || !eta || price <= 0 || Number(eta) <= 0) {
       setWinHint(null);
       return;
     }
@@ -111,7 +126,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
         .catch(() => setWinHint(null));
     }, 500);
     return () => clearTimeout(timeout);
-  }, [jobId, price, eta]);
+  }, [jobId, price, eta, priceAfterVisit]);
 
   const visitRules = (job?.visit as VisitRules | undefined) ?? null;
 
@@ -122,8 +137,9 @@ export default function JobDetailScreen({ route, navigation }: Props) {
     try {
       await api.submitBid({
         jobId,
-        pricePKR: price,
+        ...(priceAfterVisit ? { priceAfterVisit: true } : { pricePKR: price }),
         etaMinutes: Number(eta),
+        ...(voice ? { voiceNoteUrl: voice.url, voiceNoteSeconds: voice.seconds } : {}),
         message: message || undefined,
         estimatedPartsNote: partsNote || undefined,
         ...(visitRules && visitRules.max > 0 ? { visitChargePKR: visitCharge } : {}),
@@ -305,6 +321,21 @@ export default function JobDetailScreen({ route, navigation }: Props) {
           <Text style={{ color: colors.text, fontWeight: "700", marginBottom: 14 }}>{myBid ? t("bid.edit") : t("bid.submit")}</Text>
 
           <FairPriceLine range={extras.fairPrice} />
+          {/* Fixed price now, or "price after visit" (named at the home, accepted by the customer before the work starts). */}
+          <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
+            <Chip label={t("pav.fixed")} active={!priceAfterVisit} onPress={() => setPriceAfterVisit(false)} />
+            <Chip label={`🏠 ${t("pav.badge")}`} active={priceAfterVisit} onPress={() => setPriceAfterVisit(true)} />
+          </View>
+          {priceAfterVisit ? (
+            <View style={styles.offerBox}>
+              <Text style={{ color: colors.accent, fontWeight: "800" }}>🏠 {t("pav.badge")}</Text>
+              <Text style={{ color: colors.textSecondary, fontSize: 12.5, marginTop: 6, lineHeight: 18 }}>{t("pav.toggleSub")}</Text>
+              {visitRules && visitRules.max > 0 && visitCharge > 0 && (
+                <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 6, lineHeight: 17 }}>{t("pav.visitIncludedPro", { amount: `${cur} ${visitCharge.toLocaleString()}` })}</Text>
+              )}
+            </View>
+          ) : (
+          <>
           <Text style={styles.label}>{t("bid.price")}</Text>
           <View style={styles.stepperRow}>
             <Pressable onPress={() => setPrice((p) => Math.max(step, p - step))} style={styles.stepperBtn}>
@@ -322,6 +353,8 @@ export default function JobDetailScreen({ route, navigation }: Props) {
             <Text style={{ marginTop: 8, fontSize: 12, fontWeight: "600", color: diffPct > 20 ? colors.dangerSoft : diffPct > 0 ? colors.accent : colors.success }}>
               {diffPct === 0 ? t("offer.same") : diffPct < 0 ? t("offer.below", { pct: Math.abs(diffPct) }) : t("offer.above", { pct: diffPct })}
             </Text>
+          )}
+          </>
           )}
 
           <Text style={[styles.label, { marginTop: 18 }]}>{finishingJob ? t("bid.etaAfterJob") : t("bid.eta")}</Text>
@@ -387,7 +420,13 @@ export default function JobDetailScreen({ route, navigation }: Props) {
           <Field label={t("bid.partsLabel")} value={partsNote} onChangeText={setPartsNote} placeholder={t("bid.partsPlaceholder")} />
           <Text style={{ color: colors.textFainter, fontSize: 11, marginTop: -10, marginBottom: 14 }}>{t("bid.partsNote")}</Text>
           <Field label={t("bid.message")} multiline numberOfLines={3} value={message} onChangeText={setMessage} />
-          <Button title={myBid ? t("bid.update") : t("bid.send")} onPress={submitBid} loading={busy} disabled={!price || !eta} />
+          {features?.voiceProblem && (
+            <View style={{ marginBottom: 16 }}>
+              <Text style={styles.label}>{t("bidVoice.title")}</Text>
+              <VoiceRecorder value={voice} onChange={setVoice} label={t("bidVoice.hint")} texts={{ permBody: t("bidVoice.permBody"), denied: t("bidVoice.denied"), warn: t("bidVoice.noContact") }} />
+            </View>
+          )}
+          <Button title={myBid ? t("bid.update") : t("bid.send")} onPress={submitBid} loading={busy} disabled={(!priceAfterVisit && !price) || !eta} />
         </Card>
       )}
     </ScrollView>

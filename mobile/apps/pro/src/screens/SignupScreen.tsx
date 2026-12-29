@@ -118,7 +118,8 @@ export default function SignupScreen({ navigation }: Props) {
       // config (older backend / offline) keep the legacy default so nobody is locked out.
       const cfg = await loadMarketConfig(null);
       const city = cfg && !cfg.legacyOpen ? cfg.market?.cities?.[0] : "Karachi";
-      const { userId, verified } = await api.register({ role: "PROVIDER", name, phone: phone.e164, email, password, confirmPassword: confirm, ...(city ? { city } : {}), ...(referralCode.trim() ? { referralCode: referralCode.trim() } : {}), deviceId: await getDeviceId(), country: phone.country, terms });
+      const { userId, verified } = await api.register({ role: "PROVIDER", name, phone: phone.e164, email, password, confirmPassword: confirm, ...(city ? { city } : {}), ...(referralCode.trim() ? { referralCode: referralCode.trim() } : {}), deviceId: await getDeviceId(), country: phone.country, terms, trades });
+      // (Pro 50) The trades go with the sign-up itself, so the admins see them at once; the photos follow after the first sign-in.
       await savePendingDocs({ phone: phone.e164, cnicUri, cnicBackUri, selfieUri, photoConsent, trades }).catch(() => {});
       // Second role on a number that is already verified: nothing to confirm, just sign in.
       if (verified) {

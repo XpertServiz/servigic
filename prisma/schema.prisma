@@ -483,6 +483,8 @@ model ServiceCategory {
   activeCities String[] @default([])
   minPricePKR  Int?
   maxPricePKR  Int?
+  // Highest visit charge a pro may name for this service (Admin > Visit charges). Null = only the market's limit applies.
+  visitChargeMaxPKR Int?
   createdAt    DateTime @default(now())
 
   subServices      SubService[]
@@ -691,6 +693,12 @@ model Bid {
   visitChargePKR  Int             @default(0)
   // The pro ticked "urgent charge included" (explains a higher offer on an urgent job). No automatic surcharge.
   urgentChargeIncluded Boolean    @default(false)
+  // "Price after visit": no price in the bid (pricePKR is 0). The pro names the price at the home and the customer accepts it
+  // in the app before work starts. Shown only to apps that understand it (Customer 54+, website). Null = a normal bid.
+  priceAfterVisit Boolean?
+  // The pro's voice note to the customer (m4a, max 60 s, private file shown through a signed link).
+  voiceNoteUrl     String?
+  voiceNoteSeconds Int?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -736,6 +744,10 @@ model Booking {
   completionPhotoUrl String?
   // Copied from the accepted bid. See VisitCharge for what happened at the home.
   visitChargePKR  Int             @default(0)
+  // Booked from a "price after visit" bid: totalPKR stays 0 until the customer accepts the price at the home. commissionPct is
+  // the pro's rate when he was chosen (0 = commission-free job); the commission is set once, from it, on the accepted price.
+  priceAfterVisit Boolean?
+  commissionPct   Float?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -1309,6 +1321,10 @@ model VisitCharge {
   proMarkedAt   DateTime?
   confirmedAt   DateTime?
   adminNote     String?
+  // Who answered (the customer's user id), and why each side says a refused price was refused.
+  respondedById  String?
+  customerReason String?
+  proReason      String?
   updatedAt     DateTime  @updatedAt
 
   @@index([status])

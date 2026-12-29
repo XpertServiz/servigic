@@ -228,7 +228,7 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
     <>
         <Text style={styles.title}>{booking.jobTitle as string}</Text>
         <View style={styles.priceRow}>
-          <Text style={[styles.price, done && { color: colors.secondary }]}>{currencyCode()} {(booking.totalPKR as number).toLocaleString()}</Text>
+          <Text style={[styles.price, done && { color: colors.secondary }]}>{booking.priceAfterVisit && booking.totalPKR === 0 ? t("pav.badge") : `${currencyCode()} ${(booking.totalPKR as number).toLocaleString()}`}</Text>
           <View style={[styles.pill, done ? { backgroundColor: "rgba(30,194,139,0.14)" } : { backgroundColor: colors.accentTint }]}>
             <Text style={[styles.pillText, { color: done ? colors.secondary : colors.accent }]}>{enumLabel(td, "booking", status).toUpperCase()}</Text>
           </View>
@@ -236,7 +236,7 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
 
         {stepIndex >= 0 && <StatusStepper labels={stepLabels} activeIndex={stepIndex} />}
 
-        <VisitChargeCard bookingId={bookingId} visit={booking.visit as api.VisitInfo | null | undefined} visitChargePKR={booking.visitChargePKR as number | undefined} status={status} onChanged={load} />
+        <VisitChargeCard bookingId={bookingId} visit={booking.visit as api.VisitInfo | null | undefined} visitChargePKR={booking.visitChargePKR as number | undefined} status={status} onChanged={load} priceAfterVisit={booking.priceAfterVisit === true} />
         <GuaranteeCard bookingId={bookingId} guarantee={booking.guarantee as api.GuaranteeInfo | undefined} onChanged={load} />
 
         {CANCELLABLE_STATUSES.includes(status) && (

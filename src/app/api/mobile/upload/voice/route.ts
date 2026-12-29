@@ -3,12 +3,12 @@ import { requireRole } from "@/lib/requireRole";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { looksLikeM4a, uploadPrivate, VOICE_MAX_BYTES } from "@/lib/privateFiles";
 
-// Voice note from the Customer app (Post Job "Tap and speak", or a guarantee claim). m4a/AAC only, max ~1 MB, stored privately.
+// Voice note from the Customer app (Post Job "Tap and speak", or a guarantee claim) or the Pro app (a note with a bid). m4a/AAC only, max ~1 MB, stored privately.
 // Returns the stored address; the job/claim keeps it and readers only ever get a signed, expiring link.
 const TYPES = ["audio/m4a", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/mpeg4-generic", "video/mp4"];
 
 export async function POST(req: Request) {
-  const auth = await requireRole("CUSTOMER");
+  const auth = await requireRole("CUSTOMER", "PROVIDER");
   if (!auth.ok) return auth.response;
   const hit = await checkRateLimit(`voice:${auth.session.user.id}`, 30, 3600);
   if (!hit.ok) return NextResponse.json({ error: "Too many voice notes. Please try again later." }, { status: 429 });

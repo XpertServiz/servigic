@@ -105,7 +105,7 @@ export function OnTheWayView({
               <View style={{ flex: 1 }}>
                 <Text style={styles.personName}>{booking.otherPartyName}</Text>
                 <Text style={styles.personSub} numberOfLines={1}>
-                  {booking.jobTitle} · {currencyCode()} {booking.totalPKR.toLocaleString()}
+                  {booking.jobTitle} · {booking.priceAfterVisit && booking.totalPKR === 0 ? t("pav.badge") : `${currencyCode()} ${booking.totalPKR.toLocaleString()}`}
                 </Text>
               </View>
               <Pressable onPress={actions.openMessages} style={styles.roundBtnLight} accessibilityLabel={t("common.message")}>

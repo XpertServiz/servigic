@@ -12,6 +12,9 @@ type BidView = {
   id: string;
   proLabel: string;
   pricePKR: number;
+  priceAfterVisit: boolean;
+  visitChargePKR: number;
+  voiceNoteUrl: string | null;
   etaMinutes: number;
   message: string | null;
   estimatedPartsNote: string | null;
@@ -46,7 +49,8 @@ export function BidList({ bids, jobStatus }: { bids: BidView[]; jobStatus: strin
       case "distance":
         return copy.sort((a, b) => a.distanceBand.localeCompare(b.distanceBand));
       default:
-        return copy.sort((a, b) => a.pricePKR - b.pricePKR);
+        // Fixed prices first, cheapest first; "price after visit" bids follow, lowest visit charge first.
+        return copy.sort((a, b) => Number(a.priceAfterVisit) - Number(b.priceAfterVisit) || (a.priceAfterVisit ? a.visitChargePKR - b.visitChargePKR : a.pricePKR - b.pricePKR));
     }
   }, [bids, sortKey]);
 
@@ -146,8 +150,18 @@ export function BidList({ bids, jobStatus }: { bids: BidView[]; jobStatus: strin
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-[10px] font-bold uppercase tracking-wide text-text-dim">Labor · protected</div>
-                <div className="font-display text-xl font-bold text-accent">{cur} {bid.pricePKR.toLocaleString()}</div>
+                {bid.priceAfterVisit ? (
+                  <>
+                    <div className="inline-block rounded-full bg-accent/15 px-2.5 py-1 text-xs font-bold text-accent">Price after visit · Visit ke baad qeemat</div>
+                    <div className="mt-1 text-sm font-semibold">{bid.visitChargePKR > 0 ? `Visit charge ${cur} ${bid.visitChargePKR.toLocaleString()}` : "Free visit · Muft visit"}</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-[10px] font-bold uppercase tracking-wide text-text-dim">Labor · protected</div>
+                    <div className="font-display text-xl font-bold text-accent">{cur} {bid.pricePKR.toLocaleString()}</div>
+                    {bid.visitChargePKR > 0 && <div className="text-xs text-text-muted">Visit charge {cur} {bid.visitChargePKR.toLocaleString()}</div>}
+                  </>
+                )}
                 <div className="text-xs text-text-muted">ETA {bid.etaMinutes} min</div>
               </div>
             </div>
@@ -156,6 +170,25 @@ export function BidList({ bids, jobStatus }: { bids: BidView[]; jobStatus: strin
                 🔧 Estimated parts: <span className="font-semibold">{bid.estimatedPartsNote}</span> — pay your pro
                 directly, not collected by Servigic.
               </p>
+            )}
+            {bid.priceAfterVisit && (
+              <p className="mb-3 rounded-[8px] bg-accent/5 p-3 text-xs text-text-muted">
+                The pro tells you the price at your home. Work starts only after you accept it here.{" "}
+                {bid.visitChargePKR > 0
+                  ? `Visit charge ${cur} ${bid.visitChargePKR.toLocaleString()}, included in the final price if you go ahead. If you refuse, you pay only the visit charge.`
+                  : "The visit is free, even if you refuse the price."}
+                <br />
+                Pro aap ke ghar par qeemat batayega. Aap ke qubool karne ke baad hi kaam shuru hoga.{" "}
+                {bid.visitChargePKR > 0
+                  ? `Visit charge ${cur} ${bid.visitChargePKR.toLocaleString()}, kaam karwane par final qeemat mein shamil. Inkar par sirf visit charge.`
+                  : "Visit muft hai, chahe aap qeemat se inkar karein."}
+              </p>
+            )}
+            {bid.voiceNoteUrl && (
+              <div className="mb-3">
+                <div className="mb-1 text-xs font-semibold text-text-muted">🎤 Voice note from the pro · Pro ka voice note</div>
+                <audio controls preload="none" src={bid.voiceNoteUrl} className="h-9 w-full max-w-sm" />
+              </div>
             )}
             {bid.message && <p className="mb-3 text-sm text-text-muted">{bid.message}</p>}
             {bid.status === "COUNTERED" && (
@@ -172,12 +205,14 @@ export function BidList({ bids, jobStatus }: { bids: BidView[]; jobStatus: strin
                 >
                   Accept
                 </button>
-                <button
-                  onClick={() => setCounterTarget(bid)}
-                  className="rounded-[8px] border border-border-subtle px-4 py-2 text-sm font-semibold hover:border-accent"
-                >
-                  Counter-offer
-                </button>
+                {!bid.priceAfterVisit && (
+                  <button
+                    onClick={() => setCounterTarget(bid)}
+                    className="rounded-[8px] border border-border-subtle px-4 py-2 text-sm font-semibold hover:border-accent"
+                  >
+                    Counter-offer
+                  </button>
+                )}
                 <button
                   onClick={() => setDeclineTarget(bid)}
                   className="rounded-[8px] border border-danger/40 px-4 py-2 text-sm font-semibold text-danger"

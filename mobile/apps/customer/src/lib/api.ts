@@ -55,6 +55,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     ...options,
     headers: {
       "Content-Type": "application/json",
+      // What this build understands: the server only sends "price after visit" bids and bid voice notes to apps that say so.
+      "X-Servigic-Features": "pav,bidvoice",
       ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
       ...options.headers,
     },
@@ -568,8 +570,14 @@ export function getAddressPlace(id: string, session: string) {
 }
 
 // ─── Price at the home / visit charge ───
-export type VisitInfo = { status: string; chargePKR: number; bidPricePKR: number; askedPricePKR: number; note: string | null; askedAt: string };
-export type VisitAction = { action: "ASK"; pricePKR: number; note?: string } | { action: "ACCEPT" | "REFUSE" | "PRO_RECEIVED" | "CONFIRM_PAID" | "NOT_PAID" };
+export type VisitInfo = { status: string; chargePKR: number; bidPricePKR: number; askedPricePKR: number; note: string | null; askedAt: string; respondedAt?: string | null; customerReason?: string | null; proReason?: string | null };
+export const CUSTOMER_REFUSE_REASONS = ["TOO_EXPENSIVE", "COMPARE", "NOT_NOW", "OTHER"] as const;
+export const PRO_REFUSE_REASONS = ["FAIR_PRICE_REFUSED", "JOB_BIGGER", "OTHER"] as const;
+export type VisitAction =
+  | { action: "ASK"; pricePKR: number; note?: string }
+  | { action: "REFUSE"; reason?: (typeof CUSTOMER_REFUSE_REASONS)[number] }
+  | { action: "PRO_REASON"; reason: (typeof PRO_REFUSE_REASONS)[number] }
+  | { action: "ACCEPT" | "PRO_RECEIVED" | "CONFIRM_PAID" | "NOT_PAID" };
 export function visitAction(bookingId: string, body: VisitAction) {
   return request<{ ok: true; status?: string }>(`/api/mobile/bookings/${bookingId}/visit`, { method: "POST", body: JSON.stringify(body) });
 }

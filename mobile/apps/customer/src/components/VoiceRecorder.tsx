@@ -23,7 +23,11 @@ const OPTIONS: RecordingOptions = { ...RecordingPresets.HIGH_QUALITY, numberOfCh
 
 export type VoiceValue = { url: string; seconds: number; localUri: string } | null;
 
-export function VoiceRecorder({ value, onChange, label }: { value: VoiceValue; onChange: (v: VoiceValue) => void; label?: string }) {
+/** `texts`: other wording for the permission explanation, the "refused" line and the warning (the Pro app's bid voice note). */
+export type VoiceTexts = { permBody?: string; denied?: string; warn?: string };
+
+// Shared verbatim by apps/customer and apps/pro.
+export function VoiceRecorder({ value, onChange, label, texts }: { value: VoiceValue; onChange: (v: VoiceValue) => void; label?: string; texts?: VoiceTexts }) {
   const t = useT();
   const recorder = useAudioRecorder(OPTIONS);
   const state = useAudioRecorderState(recorder, 250);
@@ -63,7 +67,7 @@ export function VoiceRecorder({ value, onChange, label }: { value: VoiceValue; o
     const current = await getRecordingPermissionsAsync().catch(() => null);
     if (current?.granted) return true;
     const go = await new Promise<boolean>((resolve) =>
-      Alert.alert(t("voice.permTitle"), t("voice.permBody"), [
+      Alert.alert(t("voice.permTitle"), texts?.permBody ?? t("voice.permBody"), [
         { text: t("common.cancel"), style: "cancel", onPress: () => resolve(false) },
         { text: t("voice.permAllow"), onPress: () => resolve(true) },
       ]),
@@ -135,8 +139,8 @@ export function VoiceRecorder({ value, onChange, label }: { value: VoiceValue; o
         </View>
       </Pressable>
       {/* Phone numbers and addresses must not be spoken: pros get them only once an offer is accepted (pros can report it). */}
-      <Text style={[styles.warn, recording && { color: colors.dangerSoft }]}>⚠️ {t("voice.noContact")}</Text>
-      {denied && <Text style={styles.note}>{t("voice.denied")}</Text>}
+      <Text style={[styles.warn, recording && { color: colors.dangerSoft }]}>⚠️ {texts?.warn ?? t("voice.noContact")}</Text>
+      {denied && <Text style={styles.note}>{texts?.denied ?? t("voice.denied")}</Text>}
       {error && <Text style={styles.error}>{error}</Text>}
     </View>
   );

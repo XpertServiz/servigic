@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, ScrollView, Pressable, Linking } from "react-native";
+import { View, Text, ScrollView, Pressable, Linking, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
 import { ensureLocationPermission } from "../lib/locationConsent";
@@ -132,6 +132,10 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
       await api.updateBookingStatus(bookingId, action.next);
       haptic.success();
       load();
+    } catch (e) {
+      // e.g. "price after visit": the work cannot start before the customer has accepted the price.
+      Alert.alert(t("common.error"), e instanceof api.ApiError && e.code === "PRICE_NEEDED" ? t("pav.needPrice") : e instanceof Error ? e.message : "");
+      load();
     } finally {
       setBusy(false);
     }
@@ -157,7 +161,7 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
     openCancel: () => setCancelSheetOpen(true),
   };
   const canCancel = !!status && CANCELLABLE_STATUSES.includes(status);
-  const visitCard = status ? <VisitChargeCard bookingId={bookingId} status={status} totalPKR={booking.totalPKR} visitChargePKR={booking.visitChargePKR} visit={booking.visit} onChanged={load} /> : null;
+  const visitCard = status ? <VisitChargeCard bookingId={bookingId} status={status} totalPKR={booking.totalPKR} visitChargePKR={booking.visitChargePKR} visit={booking.visit} onChanged={load} priceAfterVisit={booking.priceAfterVisit === true} /> : null;
 
   let body: React.ReactNode;
   if (status && MAP_STATUSES.includes(status) && action) {

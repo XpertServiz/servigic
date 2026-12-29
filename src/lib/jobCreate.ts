@@ -36,13 +36,14 @@ export async function createAndDispatchJob(customerId: string, data: NewJobInput
   }
 
   const areaLabel = await areaLabelForPin(data.city, data.areaLabel, data.lat, data.lng);
+  const title = data.title && data.title.length >= 5 ? data.title : await autoTitle(data.categoryId, data.subServiceId);
 
   const job = await prisma.job.create({
     data: {
       customerId,
       categoryId: data.categoryId,
       subServiceId: data.subServiceId,
-      title: data.title,
+      title,
       description: data.description,
       photos: data.photos,
       videoUrl: data.videoUrl,
@@ -84,4 +85,14 @@ async function areaLabelForPin(city: string, label: string, lat: number, lng: nu
   } catch {
     return label;
   }
+}
+
+/** A title for a job posted with only a voice note: the service, and the sub-service when one was picked ("AC Technician – Gas refill"). */
+async function autoTitle(categoryId: string, subServiceId?: string | null): Promise<string> {
+  const [cat, sub] = await Promise.all([
+    prisma.serviceCategory.findUnique({ where: { id: categoryId }, select: { name: true } }).catch(() => null),
+    subServiceId ? prisma.subService.findUnique({ where: { id: subServiceId }, select: { name: true } }).catch(() => null) : Promise.resolve(null),
+  ]);
+  const base = cat?.name ?? "Service request";
+  return (sub?.name ? `${base} – ${sub.name}` : `${base} – voice note`).slice(0, 120);
 }

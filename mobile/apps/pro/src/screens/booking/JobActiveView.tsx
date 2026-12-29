@@ -102,7 +102,7 @@ export function JobActiveView({ booking, actions, extra }: { booking: BookingDat
 
         <View style={styles.priceCard}>
           <Text style={{ fontSize: 13, color: colors.textMuted }}>{t("active.agreedPrice")}</Text>
-          <Text style={{ fontSize: 16, fontWeight: "800", color: colors.accent }}>{currencyCode()} {booking.totalPKR.toLocaleString()}</Text>
+          <Text style={{ fontSize: 16, fontWeight: "800", color: colors.accent }}>{booking.priceAfterVisit && booking.totalPKR === 0 ? t("pav.badge") : `${currencyCode()} ${booking.totalPKR.toLocaleString()}`}</Text>
         </View>
 
         <Text style={styles.sectionLabel}>{t("active.checklist")}</Text>

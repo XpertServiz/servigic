@@ -55,6 +55,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     ...options,
     headers: {
       "Content-Type": "application/json",
+      // What this build understands: the server only sends "price after visit" bids and bid voice notes to apps that say so.
+      "X-Servigic-Features": "pav,bidvoice",
       ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
       ...options.headers,
     },
@@ -66,7 +68,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 /** Names and icons of every category, public (also before sign-in). */
 export function getPublicTrades(country?: string, city?: string) {
-  const q = country ? `?country=${encodeURIComponent(country)}${city ? `&city=${encodeURIComponent(city)}` : ""}` : "";
+  // The city alone is enough (the server finds its market); without either the server goes by where the request comes from.
+  const parts = [country ? `country=${encodeURIComponent(country)}` : "", city ? `city=${encodeURIComponent(city)}` : ""].filter(Boolean);
+  const q = parts.length ? `?${parts.join("&")}` : "";
   return request<{ trades: { trade: string; name: string; icon: string }[] }>(`/api/mobile/trades${q}`);
 }
 
@@ -105,6 +109,8 @@ export function register(input: {
   confirmPassword?: string;
   country?: string;
   terms?: TermsInput;
+  /** Pro: the trades picked on the sign-up screen (saved at once, waiting for approval). */
+  trades?: string[];
 }) {
   return request<{ userId: string; phone: string; verified?: boolean; linked?: boolean; referral?: "applied" | "invalid" | "none" }>("/api/auth/register", {
     method: "POST",
@@ -319,7 +325,11 @@ export function getProviderJobDetail(jobId: string) {
 
 export function submitBid(input: {
   jobId: string;
-  pricePKR: number;
+  /** Left out with priceAfterVisit (the price is named at the home). */
+  pricePKR?: number;
+  priceAfterVisit?: boolean;
+  voiceNoteUrl?: string;
+  voiceNoteSeconds?: number;
   etaMinutes: number;
   visitChargePKR?: number;
   message?: string;
@@ -674,8 +684,14 @@ export function getAddressPlace(id: string, session: string) {
 }
 
 // ─── Price at the home / visit charge ───
-export type VisitInfo = { status: string; chargePKR: number; bidPricePKR: number; askedPricePKR: number; note: string | null; askedAt: string };
-export type VisitAction = { action: "ASK"; pricePKR: number; note?: string } | { action: "ACCEPT" | "REFUSE" | "PRO_RECEIVED" | "CONFIRM_PAID" | "NOT_PAID" };
+export type VisitInfo = { status: string; chargePKR: number; bidPricePKR: number; askedPricePKR: number; note: string | null; askedAt: string; respondedAt?: string | null; customerReason?: string | null; proReason?: string | null };
+export const CUSTOMER_REFUSE_REASONS = ["TOO_EXPENSIVE", "COMPARE", "NOT_NOW", "OTHER"] as const;
+export const PRO_REFUSE_REASONS = ["FAIR_PRICE_REFUSED", "JOB_BIGGER", "OTHER"] as const;
+export type VisitAction =
+  | { action: "ASK"; pricePKR: number; note?: string }
+  | { action: "REFUSE"; reason?: (typeof CUSTOMER_REFUSE_REASONS)[number] }
+  | { action: "PRO_REASON"; reason: (typeof PRO_REFUSE_REASONS)[number] }
+  | { action: "ACCEPT" | "PRO_RECEIVED" | "CONFIRM_PAID" | "NOT_PAID" };
 export function visitAction(bookingId: string, body: VisitAction) {
   return request<{ ok: true; status?: string }>(`/api/mobile/bookings/${bookingId}/visit`, { method: "POST", body: JSON.stringify(body) });
 }
@@ -750,4 +766,21 @@ export function getMyGuaranteeClaims() {
 /** The customer said a phone number / address in the job's voice note: hides it from all pros and tells the customer. */
 export async function reportVoiceNote(jobId: string) {
   return request<{ ok: true; already?: boolean }>(`/api/mobile/provider/jobs/${jobId}/report-voice`, { method: "POST" });
+}
+
+/** The pro's voice note for a bid (m4a, max 60 s / ~1 MB). Returns the stored address to send with the bid. */
+export async function uploadVoice(fileUri: string): Promise<string> {
+  const result = await FileSystem.uploadAsync(`${apiBaseUrl}/api/mobile/upload/voice`, fileUri, {
+    httpMethod: "POST",
+    uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+    fieldName: "file",
+    mimeType: "audio/mp4",
+    headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
+  });
+  let data: { url?: string; error?: string } = {};
+  try {
+    data = JSON.parse(result.body);
+  } catch {}
+  if (result.status < 200 || result.status >= 300 || !data.url) throw new ApiError(data.error ?? `Upload failed (${result.status})`, result.status);
+  return data.url;
 }

@@ -8,7 +8,10 @@ import { headers } from "next/headers";
 import { getMarkets } from "@/lib/marketConfig";
 import { faceBlock } from "@/lib/faceCheck";
 import { proServesJob, radiusLimitsFor } from "@/lib/dispatch";
-import { visitRangeFor } from "@/lib/visitCharge";
+import { categoryVisitMax, visitRangeFor } from "@/lib/visitCharge";
+import { isOurFile } from "@/lib/privateFiles";
+import { voiceProblemOn } from "@/lib/features";
+import { getPaymentMode } from "@/lib/featureFlags";
 
 /** After each new offer on an urgent job, the customer has at least this long to accept it. */
 const URGENT_OFFER_HOLD_MIN = 30;
@@ -22,7 +25,13 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { jobId, pricePKR, etaMinutes, message, estimatedPartsNote, visitChargePKR, urgentChargeIncluded } = parsed.data;
+  const { jobId, etaMinutes, message, estimatedPartsNote, visitChargePKR, urgentChargeIncluded } = parsed.data;
+  // "Price after visit" (Pro 50+): no price now (stored as 0); the pro names it at the home and the customer accepts it in the
+  // app before the work starts. Older apps always send a price and never this flag, so their bids are unchanged.
+  const priceAfterVisit = parsed.data.priceAfterVisit === true;
+  const pricePKR = priceAfterVisit ? 0 : (parsed.data.pricePKR as number);
+  const voice =
+    voiceProblemOn() && isOurFile(parsed.data.voiceNoteUrl) ? { voiceNoteUrl: parsed.data.voiceNoteUrl as string, voiceNoteSeconds: parsed.data.voiceNoteSeconds ?? null } : null;
 
   const profile = await prisma.providerProfile.findUnique({ where: { userId: auth.session.user.id } });
   if (!profile || profile.verificationLevel < 1) {
@@ -58,6 +67,11 @@ export async function POST(req: Request) {
     );
   }
 
+  // Protected payment (customer pays up front) needs a price at booking time.
+  if (priceAfterVisit && (await getPaymentMode()) === "PROTECTED") {
+    return NextResponse.json({ error: "Enter your price: \"Price after visit\" is not available here yet.", code: "PRICE_REQUIRED" }, { status: 400 });
+  }
+
   const job = await prisma.job.findUnique({ where: { id: jobId } });
   if (!job || job.status !== "OPEN") {
     return NextResponse.json({ error: "This job is no longer accepting bids" }, { status: 400 });
@@ -86,9 +100,10 @@ export async function POST(req: Request) {
   }
 
   // The visit charge must sit inside this market's range (Admin > Visit charges). Max 0 = this market has none.
-  if (visitChargePKR !== undefined) {
-    const range = visitRangeFor(markets, job);
-    if (visitChargePKR > range.max || visitChargePKR < range.min) {
+  if (visitChargePKR !== undefined || priceAfterVisit) {
+    const range = visitRangeFor(markets, job, await categoryVisitMax(job.categoryId));
+    const charge = visitChargePKR ?? 0;
+    if (charge > range.max || charge < range.min) {
       return NextResponse.json(
         { error: range.max === 0 ? "Visit charges are not used in this area. Set the visit charge to 0." : `The visit charge must be between ${range.min.toLocaleString()} and ${range.max.toLocaleString()}.`, code: "VISIT_CHARGE_RANGE", range },
         { status: 400 },
@@ -104,7 +119,19 @@ export async function POST(req: Request) {
   const alreadyBid = await prisma.bid.findUnique({ where: { jobId_providerId: { jobId, providerId: profile.id } }, select: { id: true } });
   const bid = await prisma.bid.upsert({
     where: { jobId_providerId: { jobId, providerId: profile.id } },
-    update: { pricePKR, etaMinutes, message: safeMessage, estimatedPartsNote, status: "PENDING", afterCurrentJob: busy, ...(visitChargePKR !== undefined ? { visitChargePKR } : {}), ...(urgentChargeIncluded !== undefined ? { urgentChargeIncluded } : {}) },
+    update: {
+      pricePKR,
+      etaMinutes,
+      message: safeMessage,
+      estimatedPartsNote,
+      status: "PENDING",
+      afterCurrentJob: busy,
+      // An older app editing its bid sends no flag and always a price: it is a normal bid again.
+      priceAfterVisit: priceAfterVisit ? true : null,
+      ...(visitChargePKR !== undefined ? { visitChargePKR } : {}),
+      ...(urgentChargeIncluded !== undefined ? { urgentChargeIncluded } : {}),
+      ...(voice ?? {}),
+    },
     create: {
       jobId,
       providerId: profile.id,
@@ -116,6 +143,8 @@ export async function POST(req: Request) {
       afterCurrentJob: busy,
       visitChargePKR: visitChargePKR ?? 0,
       urgentChargeIncluded: urgentChargeIncluded ?? false,
+      priceAfterVisit: priceAfterVisit ? true : null,
+      ...(voice ?? {}),
     },
   });
 
@@ -138,7 +167,11 @@ export async function POST(req: Request) {
       userId: job.customerId,
       type: "BID_RECEIVED",
       title: first ? "A pro has bid on your job" : `${totalBids} pros have bid on your job`,
-      body: first ? `PKR ${pricePKR.toLocaleString()} · ETA ${etaMinutes} min - tap to review` : "Tap to compare prices and choose your pro",
+      body: first
+        ? priceAfterVisit
+          ? `Price after visit · ${(visitChargePKR ?? 0) > 0 ? `visit charge PKR ${(visitChargePKR ?? 0).toLocaleString()}` : "free visit"} · ETA ${etaMinutes} min - tap to review`
+          : `PKR ${pricePKR.toLocaleString()} · ETA ${etaMinutes} min - tap to review`
+        : "Tap to compare prices and choose your pro",
       linkUrl: `/jobs/${jobId}`,
       pushChannelHint: first ? "BID_FIRST" : "BID_MORE",
       pushData: { jobId, bidCount: totalBids },

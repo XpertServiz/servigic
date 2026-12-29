@@ -35,6 +35,11 @@ interface BidView {
   distanceBand: string;
   badges?: api.ProBadges;
   urgentChargeIncluded?: boolean;
+  /** "Price after visit": no price yet (pricePKR 0); the pro names it at the home and the customer accepts it in the app. */
+  priceAfterVisit?: boolean;
+  /** The pro's voice note with the bid (signed link that expires), and its length. */
+  voiceNoteUrl?: string | null;
+  voiceNoteSeconds?: number | null;
 }
 
 // `code` is what the backend accepts (fixed English enum); `key` is the localized label.
@@ -85,7 +90,9 @@ export default function JobDetailScreen({ route, navigation }: Props) {
 
   const sortedBids = useMemo(() => {
     const copy = [...bids];
-    if (sort === "PRICE") copy.sort((a, b) => a.pricePKR - b.pricePKR);
+    // Fixed prices first (cheapest first), then "price after visit" offers (lowest visit charge first).
+    if (sort === "PRICE")
+      copy.sort((a, b) => Number(Boolean(a.priceAfterVisit)) - Number(Boolean(b.priceAfterVisit)) || (a.priceAfterVisit ? (a.visitChargePKR ?? 0) - (b.visitChargePKR ?? 0) : a.pricePKR - b.pricePKR));
     else if (sort === "RATING") copy.sort((a, b) => b.ratingAvg - a.ratingAvg);
     else copy.sort((a, b) => a.etaMinutes - b.etaMinutes);
     return copy;
@@ -205,10 +212,18 @@ export default function JobDetailScreen({ route, navigation }: Props) {
       {sortedBids.map((bid) => (
         <Card key={bid.id} style={{ marginTop: 10 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-            <View>
-              <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: "800", textTransform: "uppercase" }}>{t("bids.labor")}</Text>
-              <PriceText pkr={bid.pricePKR} size="lg" color={colors.accent} />
-            </View>
+            {bid.priceAfterVisit ? (
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <View style={styles.pavBadge}>
+                  <Text style={{ color: colors.accent, fontSize: 12.5, fontWeight: "800" }}>🏠 {t("pav.badge")}</Text>
+                </View>
+              </View>
+            ) : (
+              <View>
+                <Text style={{ color: colors.textMuted, fontSize: 10, fontWeight: "800", textTransform: "uppercase" }}>{t("bids.labor")}</Text>
+                <PriceText pkr={bid.pricePKR} size="lg" color={colors.accent} />
+              </View>
+            )}
             <ProviderAvatar name={bid.proLabel} ratingAvg={bid.ratingAvg} size={40} />
           </View>
           <Text style={{ color: colors.text, fontWeight: "700", marginTop: 6 }}>{bid.proLabel}</Text>
@@ -218,7 +233,14 @@ export default function JobDetailScreen({ route, navigation }: Props) {
             {bid.ratingCount > 0 ? `${bid.ratingAvg.toFixed(1)}★` : t("bids.new")} · {bid.distanceBand} · {t("bids.eta", { n: bid.etaMinutes })}
           </Text>
           {bid.afterCurrentJob && <Text style={{ color: colors.accent, marginTop: 4, fontSize: 12, fontWeight: "700" }}>⏳ {t("bids.finishingOther")}</Text>}
-          {bid.visitChargePKR != null && (
+          {bid.priceAfterVisit ? (
+            <View style={{ marginTop: 6 }}>
+              <Text style={{ color: (bid.visitChargePKR ?? 0) > 0 ? colors.text : colors.success, fontSize: 12.5, fontWeight: "700" }}>
+                🏠 {(bid.visitChargePKR ?? 0) > 0 ? t("pav.visitIncluded", { amount: `${currencyCode()} ${(bid.visitChargePKR ?? 0).toLocaleString()}` }) : t("pav.freeVisit")}
+              </Text>
+              <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 2, lineHeight: 15 }}>{t("pav.customerExplain")}</Text>
+            </View>
+          ) : bid.visitChargePKR != null && (
             <View style={{ marginTop: 6 }}>
               <Text style={{ color: bid.visitChargePKR > 0 ? colors.text : colors.success, fontSize: 12.5, fontWeight: "700" }}>
                 🏠 {bid.visitChargePKR > 0 ? t("bids.visitCharge", { amount: `${currencyCode()} ${bid.visitChargePKR.toLocaleString()}` }) : t("bids.freeVisit")}
@@ -230,6 +252,12 @@ export default function JobDetailScreen({ route, navigation }: Props) {
             <Text style={{ color: colors.textMuted, marginTop: 6, fontSize: 12, lineHeight: 17 }}>🔧 {t("bids.partsEstimate", { note: bid.estimatedPartsNote })}</Text>
           )}
           {bid.message && <Text style={{ color: colors.textSecondary, marginTop: 6 }}>{bid.message}</Text>}
+          {bid.voiceNoteUrl && (
+            <View style={{ marginTop: 8 }}>
+              <Text style={{ color: colors.textMuted, fontSize: 11.5, fontWeight: "700", marginBottom: 4 }}>🎤 {t("bidVoice.fromPro")}</Text>
+              <VoicePlayer url={bid.voiceNoteUrl} seconds={bid.voiceNoteSeconds ?? undefined} />
+            </View>
+          )}
           {bid.status === "PENDING" && (
             <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
               <View style={{ flex: 1 }}>
@@ -247,6 +275,7 @@ export default function JobDetailScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  pavBadge: { alignSelf: "flex-start", backgroundColor: colors.accentTint, borderWidth: 1, borderColor: colors.accentBorder, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
   notice: { marginTop: 12, backgroundColor: colors.accentTint, borderWidth: 1, borderColor: colors.accentBorder, borderRadius: 14, padding: 14 },
   noticeTitle: { color: colors.accent, fontSize: 14, fontWeight: "800" },
   noticeBody: { color: colors.textSecondary, fontSize: 12.5, lineHeight: 18, marginTop: 4 },

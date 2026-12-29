@@ -54,7 +54,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       // Customer ad-reward discount already taken off this booking (PKR, 0 if none).
       // The customer pays the pro totalPKR - rewardDiscountPKR.
       rewardDiscountPKR: booking.rewardDiscountPKR,
-      commissionPct: effectiveCommissionPct(booking.providerProfile, await getFoundingRule()),
+      commissionPct: booking.priceAfterVisit ? (booking.commissionPct ?? 0) : effectiveCommissionPct(booking.providerProfile, await getFoundingRule()),
+      // Booked from a "price after visit" bid: no price (totalPKR 0) until the customer accepts the one the pro names at the home.
+      priceAfterVisit: booking.priceAfterVisit === true,
       areaLabel: booking.job.areaLabel,
       // ISO timestamps keyed by status (CONFIRMED, ON_MY_WAY, ... ) — drives the
       // in-progress timer and ETA on the redesigned screens.

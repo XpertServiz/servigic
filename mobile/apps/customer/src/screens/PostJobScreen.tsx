@@ -290,7 +290,8 @@ export default function PostJobScreen({ navigation, route }: Props) {
     try {
       const { job } = await api.createJob({
         categoryId,
-        title,
+        // With a voice note the title may be left empty: the server names the job after the service.
+        title: title.trim(),
         description: description.trim(),
         photos,
         ...(video ? { videoUrl: video.url } : {}),
@@ -422,7 +423,7 @@ export default function PostJobScreen({ navigation, route }: Props) {
         </View>
         <Text style={styles.mediaNote}>{t("post.mediaNote", { photo: mb(PHOTO_MAX_BYTES), video: mb(VIDEO_MAX_BYTES), seconds: VIDEO_MAX_SECONDS })}</Text>
 
-        <Field label={t("post.jobTitle")} placeholder={t("post.titlePlaceholder")} value={title} onChangeText={setTitle} />
+        <Field label={features?.voiceProblem ? t("post.titleOptional") : t("post.jobTitle")} placeholder={t("post.titlePlaceholder")} value={title} onChangeText={setTitle} />
         {features?.voiceProblem && (
           <View style={{ marginBottom: 14 }}>
             <VoiceRecorder value={voice} onChange={setVoice} />
@@ -526,7 +527,7 @@ export default function PostJobScreen({ navigation, route }: Props) {
           disabled={
             submitting ||
             uploading !== null ||
-            !title ||
+            (title.trim().length < 5 && !voice) ||
             !(features?.voiceProblem ? hasProblem : description) ||
             !areaLabel ||
             !exactAddress ||

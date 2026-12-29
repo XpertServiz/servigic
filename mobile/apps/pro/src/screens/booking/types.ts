@@ -30,6 +30,8 @@ export interface BookingData {
   /** Visit charge from the bid, and the price asked at the home (see components/VisitChargeCard). */
   visitChargePKR?: number;
   visit?: import("../../lib/api").VisitInfo | null;
+  /** Booked from a "price after visit" bid: totalPKR is 0 until the customer accepts the price named at the home. */
+  priceAfterVisit?: boolean;
 }
 
 export interface BookingActions {

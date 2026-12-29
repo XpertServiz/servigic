@@ -7,8 +7,10 @@ import { haversineKm } from "@/lib/geo";
 import { distanceBand, proSerial } from "@/lib/anon";
 import { jobExtras, proBadges } from "@/lib/jobView";
 import { guaranteeDays, guaranteeOn } from "@/lib/features";
+import { clientSupports } from "@/lib/clientFeatures";
+import { signedUrl } from "@/lib/privateFiles";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireRole("CUSTOMER");
   if (!auth.ok) return auth.response;
 
@@ -35,7 +37,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     prisma.siteSettings.findUnique({ where: { id: "singleton" }, select: { noBidsAfterMin: true } }),
   ]);
 
-  const bids = job.bids.map((bid) => ({
+  // "Price after visit" bids only go to apps that can show them (older Customer apps would show "PKR 0").
+  const pav = clientSupports(req, "pav");
+  const withVoice = clientSupports(req, "bidvoice");
+  const shown = job.bids.filter((b) => pav || b.priceAfterVisit !== true);
+  const voiceLinks = withVoice ? await Promise.all(shown.map((b) => (b.voiceNoteUrl ? signedUrl(b.voiceNoteUrl).catch(() => null) : Promise.resolve(null)))) : [];
+  const bids = shown.map((bid, i) => ({
     id: bid.id,
     proLabel: proSerial(bid.provider.serialNumber),
     pricePKR: bid.pricePKR,
@@ -53,6 +60,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     verificationLevel: bid.provider.verificationLevel,
     badges: proBadges(bid.provider),
     urgentChargeIncluded: bid.urgentChargeIncluded,
+    ...(pav ? { priceAfterVisit: bid.priceAfterVisit === true } : {}),
+    ...(withVoice ? { voiceNoteUrl: voiceLinks[i] ?? null, voiceNoteSeconds: bid.voiceNoteSeconds } : {}),
     distanceBand:
       bid.provider.baseLat && bid.provider.baseLng
         ? distanceBand(haversineKm(job.lat, job.lng, bid.provider.baseLat, bid.provider.baseLng))

@@ -7,6 +7,7 @@ import { distanceBand, proSerial } from "@/lib/anon";
 import { TRADE_LABELS } from "@/lib/trades";
 import { BidList } from "./BidList";
 import { InstantMatchOffer } from "./InstantMatchOffer";
+import { signedUrl } from "@/lib/privateFiles";
 
 export default async function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   await runExpirySweep();
@@ -27,8 +28,12 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
   if (!job || job.customerId !== session?.user.id) notFound();
 
-  const bids = job.bids.map((bid) => ({
+  const voiceLinks = await Promise.all(job.bids.map((b) => (b.voiceNoteUrl ? signedUrl(b.voiceNoteUrl).catch(() => null) : Promise.resolve(null))));
+  const bids = job.bids.map((bid, i) => ({
     id: bid.id,
+    priceAfterVisit: bid.priceAfterVisit === true,
+    visitChargePKR: bid.visitChargePKR,
+    voiceNoteUrl: voiceLinks[i],
     proLabel: proSerial(bid.provider.serialNumber),
     pricePKR: bid.pricePKR,
     etaMinutes: bid.etaMinutes,

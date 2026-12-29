@@ -41,6 +41,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (parsed.data.status === "WORKING" || parsed.data.status === "DONE") {
     const pending = await prisma.visitCharge.findFirst({ where: { bookingId: id, status: "ASKED" }, select: { id: true } });
     if (pending) return NextResponse.json({ error: "Wait for the customer to accept or refuse the new price first.", code: "PRICE_PENDING" }, { status: 409 });
+    // "Price after visit": the work starts only after the customer has accepted a price in the app.
+    if (booking.priceAfterVisit) {
+      const agreed = await prisma.visitCharge.findFirst({ where: { bookingId: id, status: "WAIVED" }, select: { id: true } });
+      if (!agreed) return NextResponse.json({ error: "Enter the price first and wait for the customer to accept it in the app.", code: "PRICE_NEEDED" }, { status: 409 });
+    }
   }
 
   // No double-booking: a pro finishes the job he is on (marks it done) before heading to the next one.

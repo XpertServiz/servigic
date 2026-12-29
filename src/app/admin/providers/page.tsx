@@ -7,6 +7,7 @@ import { COLUMN_SETS } from "@/lib/leadExport";
 import { filterToParams, parseFilter, queryPros } from "@/lib/leadFilters";
 import { ProviderRow } from "./ProviderRow";
 import { kycUrl } from "@/lib/kycFiles";
+import { refusalStats } from "@/lib/visitCharge";
 
 // ID card and police certificate images open through the logged staff-only proxy (the selfie is also the public profile photo).
 function withKycProxy<T extends { id: string; cnicUrl: string | null; cnicBackUrl: string | null; policeCertUrl: string | null }>(p: T): T {
@@ -27,9 +28,11 @@ export default async function AdminProvidersPage({ searchParams }: { searchParam
   ]);
   const shown = rows.slice(0, 300);
   // Skills a pro asked for that still wait for approval: until approved he receives no jobs of that trade.
-  const waiting = await prisma.providerTrade.findMany({ where: { providerId: { in: shown.map((r) => r.p.id) }, status: "PENDING" }, select: { providerId: true, trade: true } });
-  const pendingByPro = new Map<string, string[]>();
-  for (const w of waiting) pendingByPro.set(w.providerId, [...(pendingByPro.get(w.providerId) ?? []), w.trade]);
+  const waiting = await prisma.providerTrade.findMany({ where: { providerId: { in: shown.map((r) => r.p.id) }, status: "PENDING" }, select: { id: true, providerId: true, trade: true, certificateRequested: true } });
+  const pendingByPro = new Map<string, { id: string; trade: string; certificateRequested: boolean }[]>();
+  for (const w of waiting) pendingByPro.set(w.providerId, [...(pendingByPro.get(w.providerId) ?? []), w]);
+  // How often customers refuse the prices each pro asks at the home (flagged at 30%+ with 5+ asks).
+  const refusals = await refusalStats(shown.map((r) => r.p.id));
 
   return (
     <div>
@@ -64,7 +67,7 @@ export default async function AdminProvidersPage({ searchParams }: { searchParam
           </thead>
           <tbody>
             {shown.map(({ p }) => (
-              <ProviderRow key={p.id} provider={withKycProxy(access.maskPhones ? { ...p, user: { ...p.user, phone: maskPhone(p.user.phone) } } : p)} canDelete={access.level === "super_admin"} pendingSkills={pendingByPro.get(p.id) ?? []} />
+              <ProviderRow key={p.id} provider={withKycProxy(access.maskPhones ? { ...p, user: { ...p.user, phone: maskPhone(p.user.phone) } } : p)} canDelete={access.level === "super_admin"} pendingSkills={pendingByPro.get(p.id) ?? []} refusal={refusals.get(p.id) ?? null} />
             ))}
             {shown.length === 0 && (
               <tr>

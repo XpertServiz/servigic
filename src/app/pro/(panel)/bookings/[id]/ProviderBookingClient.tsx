@@ -32,6 +32,7 @@ type BookingView = {
   changeOrders: ChangeOrderView[];
   visitChargePKR: number;
   visit: VisitView;
+  priceAfterVisit?: boolean;
 };
 
 const CHANGE_ORDER_STATUS_LABEL: Record<string, string> = {
@@ -118,7 +119,7 @@ export function ProviderBookingClient({ booking, currentUserId }: { booking: Boo
         <StatusTimeline status={booking.status} />
       </div>
 
-      <VisitChargeSection role="PROVIDER" bookingId={booking.id} status={booking.status} totalPKR={booking.totalPKR} visitChargePKR={booking.visitChargePKR} visit={booking.visit} cur={cur} />
+      <VisitChargeSection role="PROVIDER" bookingId={booking.id} status={booking.status} totalPKR={booking.totalPKR} visitChargePKR={booking.visitChargePKR} visit={booking.visit} cur={cur} priceAfterVisit={booking.priceAfterVisit} />
 
       {booking.status === "PENDING_PAYMENT" && (
         <div className="mb-6 rounded-[12px] border border-accent/30 bg-accent/10 p-4 text-sm font-semibold text-accent">

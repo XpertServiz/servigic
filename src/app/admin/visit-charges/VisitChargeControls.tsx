@@ -109,3 +109,47 @@ export function VisitStatusControl({ id, status, note }: { id: string; status: s
     </div>
   );
 }
+
+type CategoryRow = { id: string; name: string; icon: string; visitChargeMaxPKR: number | null };
+
+/** Highest visit charge per service. Blank = only the market's limit applies; the lower of the two always wins. */
+export function CategoryVisitMaxForm({ categories }: { categories: CategoryRow[] }) {
+  const router = useRouter();
+  const [rows, setRows] = useState(categories.map((c) => ({ ...c, max: c.visitChargeMaxPKR == null ? "" : String(c.visitChargeMaxPKR) })));
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/visit-charges", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ categories: rows.map((r) => ({ id: r.id, max: r.max.trim() === "" ? null : Number(r.max) || 0 })) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Could not save");
+      toast.success("Service limits saved");
+      router.refresh();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mb-8">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {rows.map((r, i) => (
+          <label key={r.id} className="flex items-center justify-between gap-3 rounded-[10px] border border-border-subtle p-2.5 text-sm">
+            <span>
+              {r.icon} {r.name}
+            </span>
+            <input type="number" min={0} placeholder="Market limit" className={input} value={r.max} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, max: e.target.value } : x)))} />
+          </label>
+        ))}
+      </div>
+      <button onClick={save} disabled={busy} className="mt-3 rounded-[10px] bg-accent px-5 py-2.5 text-sm font-bold text-accent-foreground disabled:opacity-60">
+        Save service limits
+      </button>
+    </div>
+  );
+}

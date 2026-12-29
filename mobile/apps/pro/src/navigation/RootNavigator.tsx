@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { NavigationContainer, DarkTheme } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -13,7 +13,7 @@ import { AppTabBar } from "../components/TabBar";
 import { LanguageSuggestion } from "../components/LanguageSuggestion";
 import { SplashScreen } from "../screens/SplashScreen";
 import KycOnboardingScreen from "../screens/KycOnboardingScreen";
-import { submitPendingDocs } from "../lib/pendingDocs";
+import { clearPendingDocs, hasPendingDocs, submitPendingDocs } from "../lib/pendingDocs";
 import { faceSession } from "../lib/faceSession";
 import IncomingJobRing, { type IncomingJob } from "../screens/IncomingJobRing";
 
@@ -239,7 +239,7 @@ function MainRoot() {
   );
 }
 
-type ProfileGate = "loading" | "needsDocs" | "approved";
+type ProfileGate = "loading" | "needsDocs" | "approved" | "uploadingSignup" | "signupFailed";
 
 export function RootNavigator() {
   const { t } = useI18n();
@@ -254,13 +254,22 @@ export function RootNavigator() {
       let { profile } = await api.getProviderProfile();
       let p = (profile ?? {}) as Record<string, unknown>;
       let hasDocs = Boolean(p.cnicUrl) && Boolean(p.cnicBackUrl) && Boolean(p.selfieUrl);
-      // The ID and selfie he picked on the sign-up screen are uploaded now, right after his first sign-in.
+      // The ID and selfie he picked on the sign-up screen are uploaded now, right after his first sign-in. He sees it happen,
+      // and if it fails he gets "Try again" (the photos stay on the phone), never an empty documents screen.
       let justSubmitted = false;
-      if (!hasDocs && user.phone && (await submitPendingDocs(user.phone))) {
-        ({ profile } = await api.getProviderProfile());
-        p = (profile ?? {}) as Record<string, unknown>;
-        hasDocs = Boolean(p.cnicUrl) && Boolean(p.cnicBackUrl) && Boolean(p.selfieUrl);
-        justSubmitted = true;
+      if (!hasDocs && user.phone && (await hasPendingDocs(user.phone))) {
+        setGate("uploadingSignup");
+        const result = await submitPendingDocs(user.phone);
+        if (result === "failed") {
+          setGate("signupFailed");
+          return;
+        }
+        if (result === "done") {
+          ({ profile } = await api.getProviderProfile());
+          p = (profile ?? {}) as Record<string, unknown>;
+          hasDocs = Boolean(p.cnicUrl) && Boolean(p.cnicBackUrl) && Boolean(p.selfieUrl);
+          justSubmitted = true;
+        }
       }
       // Documents arrived (here or on the documents screen): the face check can now compare him with them.
       if (hasDocs && (justSubmitted || hadDocs.current === false)) faceSession.requestRecheck();
@@ -300,6 +309,33 @@ export function RootNavigator() {
           </AuthStack.Navigator>
         ) : gate === "loading" ? (
           <SplashScreen />
+        ) : gate === "uploadingSignup" || gate === "signupFailed" ? (
+          <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center", padding: 28 }}>
+            {gate === "uploadingSignup" ? (
+              <>
+                <ActivityIndicator color={colors.accent} size="large" />
+                <Text style={{ color: colors.text, fontSize: 16, fontWeight: "700", marginTop: 16, textAlign: "center" }}>{t("kyc.signupUploading")}</Text>
+              </>
+            ) : (
+              <>
+                <Text style={{ fontSize: 34 }}>📶</Text>
+                <Text style={{ color: colors.text, fontSize: 15, fontWeight: "700", marginTop: 12, textAlign: "center", lineHeight: 22 }}>{t("kyc.signupFailed")}</Text>
+                <Pressable onPress={refreshGate} style={{ marginTop: 20, backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 28 }} accessibilityRole="button">
+                  <Text style={{ color: colors.accentForeground, fontWeight: "800", fontSize: 15 }}>{t("kyc.signupRetry")}</Text>
+                </Pressable>
+                <Pressable
+                  onPress={async () => {
+                    await clearPendingDocs();
+                    setGate("needsDocs");
+                  }}
+                  style={{ marginTop: 14, padding: 8 }}
+                  accessibilityRole="button"
+                >
+                  <Text style={{ color: colors.textMuted, fontSize: 13, textDecorationLine: "underline" }}>{t("kyc.signupOther")}</Text>
+                </Pressable>
+              </>
+            )}
+          </View>
         ) : gate === "needsDocs" ? (
           <RootStack.Navigator screenOptions={{ headerShown: false }}>
             <RootStack.Screen name="Main">{() => <KycOnboardingScreen onSubmitted={refreshGate} rejectedReason={rejectedReason} />}</RootStack.Screen>

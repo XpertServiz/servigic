@@ -21,7 +21,19 @@ const DISPATCH_STATUS_TONE: Record<string, string> = {
   SUSPENDED: "text-danger border-danger/30 bg-danger/10",
 };
 
-export function ProviderRow({ provider, canDelete = false, pendingSkills = [] }: { provider: ProviderWithUser; canDelete?: boolean; pendingSkills?: string[] }) {
+type PendingSkill = { id: string; trade: string; certificateRequested: boolean };
+
+export function ProviderRow({
+  provider,
+  canDelete = false,
+  pendingSkills = [],
+  refusal = null,
+}: {
+  provider: ProviderWithUser;
+  canDelete?: boolean;
+  pendingSkills?: PendingSkill[];
+  refusal?: { asks: number; refused: number; rate: number; flagged: boolean } | null;
+}) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -79,6 +91,24 @@ export function ProviderRow({ provider, canDelete = false, pendingSkills = [] }:
     }
   }
 
+  // One click: approve a skill the pro asked for (same rules as Admin > Trade approvals, e.g. the maximum per pro).
+  async function approveSkill(id: string, name: string) {
+    setPending(true);
+    try {
+      const res = await fetch(`/api/admin/trade-requests/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "approve" }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed");
+      toast.success(`${name} approved`);
+      router.refresh();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const docsComplete = Boolean(provider.cnicUrl && provider.cnicBackUrl && provider.selfieUrl);
+
   function openDoc(label: string) {
     const index = docs.findIndex((d) => d.label === label);
     if (index >= 0) setLightboxIndex(index);
@@ -107,11 +137,35 @@ export function ProviderRow({ provider, canDelete = false, pendingSkills = [] }:
         {provider.user.city}
       </td>
       <td className="p-4 text-text-muted">
-        {provider.trades.map((t) => TRADE_LABELS[t]?.icon ?? "").join(" ") || "—"}
-        {pendingSkills.length > 0 && (
-          <a href="/admin/trades" className="mt-1 block text-[11px] font-semibold text-accent underline-offset-2 hover:underline">
-            ⏳ {pendingSkills.length} skill{pendingSkills.length > 1 ? "s" : ""} waiting: {pendingSkills.map((t) => TRADE_LABELS[t]?.name ?? t).join(", ")}
-          </a>
+        <div className="flex max-w-[260px] flex-wrap gap-1">
+          {provider.trades.map((t) => (
+            <span key={t} className="rounded-full border border-secondary/30 bg-secondary/10 px-2 py-0.5 text-[11px] font-semibold text-secondary">
+              {TRADE_LABELS[t]?.icon} {TRADE_LABELS[t]?.name ?? t}
+            </span>
+          ))}
+          {pendingSkills.map((s) => {
+            const name = TRADE_LABELS[s.trade]?.name ?? s.trade;
+            return (
+              <span key={s.id} className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent">
+                ⏳ {TRADE_LABELS[s.trade]?.icon} {name}
+                {s.certificateRequested ? (
+                  <a href="/admin/trades" className="underline" title="A certificate was asked for: review it in Trade approvals">
+                    cert
+                  </a>
+                ) : (
+                  <button disabled={pending} onClick={() => approveSkill(s.id, name)} className="rounded-full bg-accent px-1.5 text-accent-foreground disabled:opacity-50" title={`Approve ${name}`}>
+                    ✓
+                  </button>
+                )}
+              </span>
+            );
+          })}
+          {provider.trades.length === 0 && pendingSkills.length === 0 && <span>—</span>}
+        </div>
+        {refusal && refusal.asks > 0 && (
+          <div className={`mt-1 text-[11px] font-semibold ${refusal.flagged ? "text-danger" : "text-text-muted"}`}>
+            {refusal.flagged ? "⚠ " : ""}Price refused {refusal.refused}/{refusal.asks} ({Math.round(refusal.rate * 100)}%)
+          </div>
         )}
         {provider.faceReviewAt && (
           <div className="mt-1 text-[11px] font-semibold text-danger">
@@ -133,6 +187,9 @@ export function ProviderRow({ provider, canDelete = false, pendingSkills = [] }:
       </td>
       <td className="p-4">
         <VerificationBadge level={provider.verificationLevel} />
+        {provider.verificationLevel === 0 && (
+          <div className={`mt-1 text-[11px] font-semibold ${docsComplete ? "text-accent" : "text-text-dim"}`}>{docsComplete ? "Documents in: ready to approve" : "Documents missing"}</div>
+        )}
       </td>
       <td className="p-4 text-text-muted">
         {provider.ratingCount > 0 ? `${provider.ratingAvg.toFixed(1)}★ (${provider.jobsCompleted})` : "—"}
@@ -147,6 +204,16 @@ export function ProviderRow({ provider, canDelete = false, pendingSkills = [] }:
       </td>
       <td className="p-4">
         <div className="flex flex-wrap gap-1.5">
+          {provider.verificationLevel === 0 && docsComplete && (
+            <button
+              disabled={pending}
+              onClick={() => setLevel(1)}
+              title="Level 1: verified, can bid. Also approves the trades chosen at sign-up."
+              className="rounded-[6px] bg-accent px-2 py-1 text-xs font-bold text-accent-foreground disabled:opacity-50"
+            >
+              ✓ Approve (L1 + trades)
+            </button>
+          )}
           {[1, 2, 3].map((lvl) => (
             <button
               key={lvl}

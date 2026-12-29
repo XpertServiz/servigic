@@ -20,6 +20,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (bid.status !== "PENDING") {
     return NextResponse.json({ error: "This bid can no longer be countered" }, { status: 400 });
   }
+  if (bid.priceAfterVisit) {
+    return NextResponse.json({ error: "This pro names the price after the visit, so there is nothing to counter yet." }, { status: 400 });
+  }
   if (bid.counterPricePKR !== null) {
     return NextResponse.json({ error: "You've already sent one counter-offer for this bid" }, { status: 400 });
   }

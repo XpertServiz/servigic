@@ -10,7 +10,7 @@ import { getTxCurrencyForCity } from "@/lib/txCurrency";
 import { priceGuideFor } from "@/lib/priceGuide";
 import { fairPriceFor } from "@/lib/fairPrice";
 import { jobExtras } from "@/lib/jobView";
-import { typicalVisitCharge, visitRangeFor } from "@/lib/visitCharge";
+import { categoryVisitMax, typicalVisitCharge, visitRangeFor } from "@/lib/visitCharge";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireRole("PROVIDER");
@@ -78,7 +78,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       // Visit charge for the bid: the allowed range here, the usual charge for this service and city (null = not enough
       // bids yet) and how far the job is from the pro's base, so he can price the trip.
       visit: {
-        ...visitRangeFor(await getMarkets(), job),
+        ...visitRangeFor(await getMarkets(), job, await categoryVisitMax(job.categoryId)),
         typical: await typicalVisitCharge(job.categoryId, job.city),
         distanceKm: profile.baseLat && profile.baseLng ? Math.round(haversineKm(job.lat, job.lng, profile.baseLat, profile.baseLng) * 10) / 10 : null,
       },

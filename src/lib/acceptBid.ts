@@ -33,7 +33,10 @@ export async function acceptBid(bidId: string, customerId: string, opts: { admin
   const commissionPct = effectiveCommissionPct(bid.provider, await getFoundingRule());
   // Early-pro incentive: the pro's first N jobs are commission-free (set at activation, see proActivation.ts).
   const commissionWaived = bid.provider.commissionFreeJobsLeft > 0;
-  const commissionPKR = commissionWaived ? 0 : Math.round((bid.pricePKR * commissionPct) / 100);
+  // "Price after visit": no price yet, so no commission yet. The rate is saved now (0 on a commission-free job) and the
+  // commission is set ONCE from it when the customer accepts the price at the home (api/mobile/bookings/[id]/visit).
+  const priceAfterVisit = bid.priceAfterVisit === true;
+  const commissionPKR = commissionWaived || priceAfterVisit ? 0 : Math.round((bid.pricePKR * commissionPct) / 100);
   const payoutPKR = bid.pricePKR - commissionPKR;
   const isInstantMatch = Boolean(bid.itemized && typeof bid.itemized === "object" && (bid.itemized as { instantMatch?: boolean }).instantMatch);
 
@@ -79,6 +82,7 @@ export async function acceptBid(bidId: string, customerId: string, opts: { admin
           visitChargePKR: bid.visitChargePKR,
           commissionPKR,
           payoutPKR,
+          ...(priceAfterVisit ? { priceAfterVisit: true, commissionPct: commissionWaived ? 0 : commissionPct } : {}),
           matchType: isInstantMatch ? "INSTANT" : "BID",
           // v6 addendum: CASH_WALLET skips the escrow payment step entirely —
           // the booking is confirmed the instant the bid is accepted, and

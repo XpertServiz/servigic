@@ -70,7 +70,9 @@ export default function ProfileScreen() {
   const [editing, setEditing] = useState(false);
   const [ocr, setOcr] = useState<IdOcr | null>(null);
   const { config } = useMarketConfig();
-  const tradeOptions = useTradeOptions(config?.country, config?.market?.cities?.[0], trades);
+  // Every trade open in the pro's own city (as on the sign-up screen), straight away: the account's city is known before the
+  // market lookup finishes, so the list does not wait for it (or come from a guess by the connection's location).
+  const tradeOptions = useTradeOptions(config?.country, (user as { city?: string | null } | null)?.city || config?.market?.cities?.[0], trades);
   // The country's own document names and payout methods (Iqama in Saudi Arabia, CNIC in Pakistan ...).
   const words = { id: countryWord(config, "id", lang, t("docs.type.ID")), police: countryWord(config, "police", lang, t("docs.type.POLICE")), payout: countryWord(config, "payout", lang, "") };
   const [status, setStatus] = useState<api.ProviderStatus | null>(null);

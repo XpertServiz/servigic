@@ -47,6 +47,7 @@ type BookingView = {
   changeOrders: ChangeOrderView[];
   visitChargePKR: number;
   visit: VisitView;
+  priceAfterVisit?: boolean;
   totalDurationMinutes: number | null;
   workDurationMinutes: number | null;
 };
@@ -119,7 +120,7 @@ export function BookingDetailClient({
         <span className="text-2xl">{booking.categoryIcon}</span>
         <div>
           <h1 className="font-display text-2xl font-bold">{booking.jobTitle}</h1>
-          <p className="text-sm text-text-muted">{cur} {booking.totalPKR.toLocaleString()} · {booking.providerName}</p>
+          <p className="text-sm text-text-muted">{booking.priceAfterVisit && booking.totalPKR === 0 ? "Price after visit" : `${cur} ${booking.totalPKR.toLocaleString()}`} · {booking.providerName}</p>
         </div>
       </div>
 
@@ -127,7 +128,7 @@ export function BookingDetailClient({
         <StatusTimeline status={booking.status} />
       </div>
 
-      <VisitChargeSection role="CUSTOMER" bookingId={booking.id} status={booking.status} totalPKR={booking.totalPKR} visitChargePKR={booking.visitChargePKR} visit={booking.visit} cur={cur} />
+      <VisitChargeSection role="CUSTOMER" bookingId={booking.id} status={booking.status} totalPKR={booking.totalPKR} visitChargePKR={booking.visitChargePKR} visit={booking.visit} cur={cur} priceAfterVisit={booking.priceAfterVisit} />
 
       {["CONFIRMED", "ON_MY_WAY", "ARRIVED"].includes(booking.status) && (
         <CancelBookingSection bookingId={booking.id} role="CUSTOMER" />

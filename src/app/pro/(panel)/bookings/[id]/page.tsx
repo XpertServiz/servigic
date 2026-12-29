@@ -43,7 +43,8 @@ export default async function ProviderBookingPage({ params }: { params: Promise<
         revealStage,
         unlocked,
         visitChargePKR: booking.visitChargePKR,
-        visit: booking.visitCharge ? { status: booking.visitCharge.status, chargePKR: booking.visitCharge.chargePKR, bidPricePKR: booking.visitCharge.bidPricePKR, askedPricePKR: booking.visitCharge.askedPricePKR, note: booking.visitCharge.note } : null,
+        visit: booking.visitCharge ? { status: booking.visitCharge.status, chargePKR: booking.visitCharge.chargePKR, bidPricePKR: booking.visitCharge.bidPricePKR, askedPricePKR: booking.visitCharge.askedPricePKR, note: booking.visitCharge.note, customerReason: booking.visitCharge.customerReason, proReason: booking.visitCharge.proReason } : null,
+        priceAfterVisit: booking.priceAfterVisit === true,
         changeOrders: booking.changeOrders.map((c) => ({
           id: c.id,
           description: c.description,
