@@ -2,7 +2,7 @@ import QRCode from "qrcode";
 import { getTranslations } from "next-intl/server";
 import { LogoMark3D } from "@/components/brand/LogoMark3D";
 import { Reveal } from "@/components/ui/Reveal";
-import { getProApk, PRO_APK_LINK } from "@/lib/proApk";
+import { getAppApk, APK_LINKS, type ApkApp } from "@/lib/proApk";
 import { getPrelaunchConfig } from "@/lib/prelaunch";
 
 const SITE = (process.env.NEXT_PUBLIC_APP_URL || "https://www.servigic.com").replace(/\/$/, "");
@@ -15,12 +15,14 @@ function DownloadIcon() {
   );
 }
 
-// "Download the Servigic Pro app": a direct APK download on the For Pros page (button + QR code for desktop visitors),
-// the size and date of the newest build, and the three install steps. The Google Play button shows once its link is set
-// in Admin > Settings.
-export async function ProApkDownload() {
-  const [t, apk, cfg] = await Promise.all([getTranslations("pro.apk"), getProApk(), getPrelaunchConfig()]);
-  const link = `${SITE}${PRO_APK_LINK}`;
+// "Download the Servigic (Pro) app": a direct APK download (button + QR code for desktop visitors), the size and date of
+// the newest build, and the three install steps. Pro on the For Pros page, Customer on the home and Services pages.
+// The Google Play link shows once it is set in Admin > Settings.
+export async function AppApkDownload({ app }: { app: ApkApp }) {
+  const [t, apk, cfg] = await Promise.all([getTranslations(app === "pro" ? "pro.apk" : "services.apk"), getAppApk(app), getPrelaunchConfig()]);
+  const href = APK_LINKS[app];
+  const storeUrl = app === "pro" ? cfg.proStoreUrl : cfg.customerStoreUrl;
+  const link = `${SITE}${href}`;
   const qr = await QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#0b0f17", light: "#ffffff" } });
   const steps = t.raw("steps") as string[];
   const updated = apk.updatedAt ? new Date(apk.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Karachi" }) : null;
@@ -49,7 +51,7 @@ export async function ProApkDownload() {
               <div className="mt-8 flex flex-col items-center gap-3 sm:items-start">
                 {/* A plain link (not a localized one): the short URL redirects to the newest APK file. */}
                 <a
-                  href={PRO_APK_LINK}
+                  href={href}
                   download
                   rel="noopener"
                   className="sv-shine inline-flex items-center justify-center gap-3 rounded-full bg-gradient-to-b from-[#ffc24a] to-accent px-8 py-4 text-lg font-semibold text-accent-foreground shadow-[0_6px_24px_-6px_var(--accent-glow)] transition-transform hover:-translate-y-0.5"
@@ -57,8 +59,8 @@ export async function ProApkDownload() {
                   <DownloadIcon />
                   <span>{t("button")}</span>
                 </a>
-                {cfg.proStoreUrl && (
-                  <a href={cfg.proStoreUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-text-muted underline underline-offset-4 hover:text-accent">
+                {storeUrl && (
+                  <a href={storeUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-text-muted underline underline-offset-4 hover:text-accent">
                     {t("play")}
                   </a>
                 )}
@@ -85,3 +87,5 @@ export async function ProApkDownload() {
     </section>
   );
 }
+
+export const ProApkDownload = () => <AppApkDownload app="pro" />;

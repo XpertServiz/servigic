@@ -279,6 +279,21 @@
       "HANDYMAN": "Handyman",
       "GENERATOR_REPAIR": "Generator Repair",
       "WATER_TANK_CLEANING": "Water Tank Cleaning"
+    },
+    "apk": {
+      "title": "Download the Servigic app",
+      "sub": "Book trusted home pros, compare offers and track your job from your phone.",
+      "button": "Download APK",
+      "play": "Or get it on Google Play",
+      "free": "Free",
+      "updated": "Updated {date}",
+      "safe": "Official app from Servigic. Android may ask you to allow \"Install unknown apps\" once - that is normal for apps downloaded from a website.",
+      "steps": [
+        "Tap \"Download APK\" and wait for the file to finish.",
+        "Open the file. If asked, allow \"Install unknown apps\" for your browser.",
+        "Tap Install, open Servigic and sign in with your phone number."
+      ],
+      "qr": "On a computer? Scan with your phone camera to download."
     }
   },
   "cities": {
@@ -948,7 +963,10 @@
       "MASON": "Mason",
       "APPLIANCE_REPAIR": "Appliance repair",
       "OTHER": "Other"
-    }
+    },
+    "apk_download_pro": "Download the latest Servigic Pro app",
+    "apk_download_customer": "Download the latest Servigic app",
+    "apk_started": "Your download has started. If it did not, tap the button below."
   },
   "chat": {
     "title": "Servigic Assistant",

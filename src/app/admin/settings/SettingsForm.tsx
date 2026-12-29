@@ -349,6 +349,16 @@ export function SettingsForm({
           Until an app is switched live, the website shows &quot;Join the list&quot; instead of a Play Store button. Switch it on only when the app is public on Google Play and its update link above is filled in.
           A link left empty keeps its button hidden on the website.
         </p>
+        <div className="mb-3 rounded-[10px] border border-accent/30 bg-accent/[0.07] p-3 text-xs text-text-muted">
+          <p className="mb-1 font-semibold text-text">Direct APK links (always the newest build, nothing to update here)</p>
+          <p>
+            Pro: <a href="/download/pro" className="font-mono text-accent underline">servigic.com/download/pro</a> · Customer:{" "}
+            <a href="/download/customer" className="font-mono text-accent underline">servigic.com/download/customer</a>
+          </p>
+          <p className="mt-1">
+            They point to the newest APK in the latest GitHub &quot;builds&quot; release (checked every 10 minutes). Used on the home, Services and For Pros pages, and a pro who joins the list from an Android phone gets the Pro APK downloaded automatically.
+          </p>
+        </div>
         <div className="grid gap-3">
           {(
             [

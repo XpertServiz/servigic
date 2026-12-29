@@ -25,6 +25,7 @@ import { ServicesGrid } from "@/components/landing/ServicesGrid";
 import { Results } from "@/components/landing/Results";
 import { FeaturedPros } from "@/components/landing/FeaturedPros";
 import { ForPros } from "@/components/landing/ForPros";
+import { AppApkDownload } from "@/components/landing/ProApkDownload";
 import { WhySection } from "@/components/landing/WhySection";
 import { PlansTeaser } from "@/components/landing/PlansTeaser";
 import { Faq } from "@/components/landing/Faq";
@@ -119,6 +120,8 @@ export default async function LandingPage() {
             </Reveal>
           </section>
         )}
+        {/* Direct download of the newest Customer APK (button + QR code). */}
+        <AppApkDownload app="customer" />
         <Results />
         <FeaturedPros />
         <ForPros />

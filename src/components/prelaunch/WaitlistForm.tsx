@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { FORM_COUNTRIES, KARACHI_AREAS, WAITLIST_TRADES } from "@/lib/prelaunchData";
 import { useWaitlist, type WaitlistRole } from "./WaitlistProvider";
 import { InstallEarlyBlock } from "./InstallEarlyBlock";
+import { DirectApkDownload } from "./DirectApkDownload";
 
 const input =
   "w-full rounded-[12px] border border-border-subtle bg-bg px-4 py-3 text-[15px] text-text outline-none transition-colors placeholder:text-text-muted/60 focus:border-accent";
@@ -298,11 +299,14 @@ function ThankYou({ saved, referred }: { saved: Saved; referred: number | null }
       ) : saved.role === "PROVIDER" ? (
         <>
           <p className="text-[15px] text-text-muted">{t("thanks_pro")}</p>
+          {/* The newest Pro APK downloads by itself on Android right after joining. */}
+          <DirectApkDownload app="pro" autoKey={saved.code} />
           <InstallEarlyBlock config={config} />
         </>
       ) : (
         <>
           <p className="text-[15px] text-text-muted">{t("thanks_customer")}</p>
+          <DirectApkDownload app="customer" />
           {config.customerPreregUrl && (
             <div className="rounded-[14px] border border-white/10 bg-bg p-4">
               <a href={config.customerPreregUrl} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-accent-foreground">

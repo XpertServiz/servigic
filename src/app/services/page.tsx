@@ -21,6 +21,7 @@ import { minPriceLabel } from "@/lib/marketPrices";
 import { getMoney } from "@/lib/money";
 import { getPrelaunchPublic } from "@/lib/prelaunchPublic";
 import { InstallEarlyBlock } from "@/components/prelaunch/InstallEarlyBlock";
+import { AppApkDownload } from "@/components/landing/ProApkDownload";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,9 @@ export default async function ServicesIndexPage() {
         <section className="container-x max-w-[720px] pb-8">
           <InstallEarlyBlock config={prelaunch} app="customer" />
         </section>
+
+        {/* Direct download of the newest Customer APK (button + QR code). */}
+        <AppApkDownload app="customer" />
 
         {/* Autoplay demo: set the YouTube link in Admin → Settings (customer demo video) */}
         <section className="container-x max-w-[960px] pb-6" aria-label={t("videoTitle")}>
