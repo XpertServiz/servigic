@@ -8,6 +8,7 @@ import { filterToParams, parseFilter, queryPros } from "@/lib/leadFilters";
 import { ProviderRow } from "./ProviderRow";
 import { kycUrl } from "@/lib/kycFiles";
 import { refusalStats } from "@/lib/visitCharge";
+import { proRiskFlags } from "@/lib/paymentCheck";
 
 // ID card and police certificate images open through the logged staff-only proxy (the selfie is also the public profile photo).
 function withKycProxy<T extends { id: string; cnicUrl: string | null; cnicBackUrl: string | null; policeCertUrl: string | null }>(p: T): T {
@@ -33,6 +34,8 @@ export default async function AdminProvidersPage({ searchParams }: { searchParam
   for (const w of waiting) pendingByPro.set(w.providerId, [...(pendingByPro.get(w.providerId) ?? []), w]);
   // How often customers refuse the prices each pro asks at the home (flagged at 30%+ with 5+ asks).
   const refusals = await refusalStats(shown.map((r) => r.p.id));
+  // Flags only (no automatic punishment): payment mismatches, cancellations after arriving, hidden numbers in chat.
+  const risks = await proRiskFlags(shown.map((r) => r.p.id));
 
   return (
     <div>
@@ -67,7 +70,7 @@ export default async function AdminProvidersPage({ searchParams }: { searchParam
           </thead>
           <tbody>
             {shown.map(({ p }) => (
-              <ProviderRow key={p.id} provider={withKycProxy(access.maskPhones ? { ...p, user: { ...p.user, phone: maskPhone(p.user.phone) } } : p)} canDelete={access.level === "super_admin"} pendingSkills={pendingByPro.get(p.id) ?? []} refusal={refusals.get(p.id) ?? null} />
+              <ProviderRow key={p.id} provider={withKycProxy(access.maskPhones ? { ...p, user: { ...p.user, phone: maskPhone(p.user.phone) } } : p)} canDelete={access.level === "super_admin"} pendingSkills={pendingByPro.get(p.id) ?? []} refusal={refusals.get(p.id) ?? null} risk={risks.get(p.id) ?? null} />
             ))}
             {shown.length === 0 && (
               <tr>

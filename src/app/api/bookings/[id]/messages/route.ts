@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/requireRole";
 import { messageSchema } from "@/lib/validation/booking";
 import { notify } from "@/lib/notify";
 import { computeRevealStage } from "@/lib/reveal";
-import { scrubContactInfo } from "@/lib/scrub";
+import { scrubContact } from "@/lib/scrub";
 
 async function loadParticipantBooking(id: string, userId: string, role: string) {
   const booking = await prisma.booking.findUnique({ where: { id }, include: { job: { select: { urgency: true } } } });
@@ -53,14 +53,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const parsed = messageSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Message required" }, { status: 400 });
 
-  // Masked stage: redact phone/email/whatsapp mentions the same way bid
-  // messages already are, since contact isn't revealed yet at this stage
-  // (non-emergency bookings between CONFIRMED and ON_MY_WAY). Full reveal
-  // means there's nothing left to hide, so skip scrubbing once there.
+  // Phone numbers (also spaced out, in Urdu digits or in words), emails and WhatsApp mentions are hidden at every stage, so the
+  // job stays on Servigic; the sender is told (hidden: true). Servigic support's own messages are left as written.
   const rawBody = parsed.data.body;
-  const safeBody = revealStage === "MASKED" ? scrubContactInfo(rawBody) : rawBody;
+  const scrubbed = auth.session.user.role === "ADMIN" ? { text: rawBody, hidden: false } : scrubContact(rawBody);
+  const safeBody = scrubbed.text;
   const message = await prisma.message.create({
-    data: { bookingId: id, senderId: auth.session.user.id, body: safeBody, scrubHit: safeBody !== rawBody },
+    data: { bookingId: id, senderId: auth.session.user.id, body: safeBody, scrubHit: scrubbed.hidden },
   });
 
   // Notify whichever side(s) didn't send this message — admin posting a
@@ -73,12 +72,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         userId,
         type: "STATUS_UPDATE",
         title: auth.session.user.role === "ADMIN" ? "Message from Servigic support" : "New message",
-        body: parsed.data.body.slice(0, 100),
+        body: safeBody.slice(0, 100),
         linkUrl: `/bookings/${id}`,
         pushChannelHint: "MESSAGE",
       })
     )
   );
 
-  return NextResponse.json({ message });
+  return NextResponse.json({ message, hidden: scrubbed.hidden });
 }

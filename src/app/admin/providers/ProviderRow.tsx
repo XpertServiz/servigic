@@ -28,11 +28,13 @@ export function ProviderRow({
   canDelete = false,
   pendingSkills = [],
   refusal = null,
+  risk = null,
 }: {
   provider: ProviderWithUser;
   canDelete?: boolean;
   pendingSkills?: PendingSkill[];
   refusal?: { asks: number; refused: number; rate: number; flagged: boolean } | null;
+  risk?: { mismatches: number; lateCancels: number; hiddenNumbers: number; reasons: string[] } | null;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -162,6 +164,11 @@ export function ProviderRow({
           })}
           {provider.trades.length === 0 && pendingSkills.length === 0 && <span>—</span>}
         </div>
+        {risk && risk.reasons.length > 0 && (
+          <div className="mt-1 text-[11px] font-semibold text-danger" title="Flag only: nothing happens automatically">
+            ⚠ {risk.reasons.join(" · ")}
+          </div>
+        )}
         {refusal && refusal.asks > 0 && (
           <div className={`mt-1 text-[11px] font-semibold ${refusal.flagged ? "text-danger" : "text-text-muted"}`}>
             {refusal.flagged ? "⚠ " : ""}Price refused {refusal.refused}/{refusal.asks} ({Math.round(refusal.rate * 100)}%)

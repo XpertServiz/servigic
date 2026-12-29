@@ -748,6 +748,23 @@ model Booking {
   // the pro's rate when he was chosen (0 = commission-free job); the commission is set once, from it, on the accepted price.
   priceAfterVisit Boolean?
   commissionPct   Float?
+  // Honest payment check (Customer 55 / Pro 51): what each side says was paid, hidden from the other until both answered.
+  // paymentCheck: MATCHED (all answers = the agreed price) | REVIEW (they differ: Admin > Payment checks) | RESOLVED.
+  // While in review the commission stays on the agreed price; an admin decision corrects it ONCE (commissionCorrectionPKR).
+  customerPaidPKR         Int?
+  customerPaidReason      String?
+  customerPaidAt          DateTime?
+  proReceivedPKR          Int?
+  proReceivedReason       String?
+  proReceivedAt           DateTime?
+  paymentCheck            String?
+  paymentDecidedPKR       Int?
+  paymentDecidedAt        DateTime?
+  paymentDecidedById      String?
+  paymentDecisionNote     String?
+  commissionCorrectionPKR Int?
+  // Payment-amount reminders sent after the job was marked done (0, 1, 2).
+  paymentReminders        Int?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -1168,6 +1185,9 @@ model Dispute {
 
 model SiteSettings {
   id                    String   @id @default("singleton")
+  // Hadees cards on the payment screens (Pakistan bookings only): { enabled, cardA: { ur, refUr, en, refEn }, cardB: {...} }.
+  // Null = the built-in text, switched OFF. Edited in Admin > Settings > Honesty cards.
+  honestyCards          Json?
   // Pro documents: days before expiry to remind the pro (comma list), days allowed after expiry before job access is
   // paused, and which document types are mandatory (comma list of ID, POLICE, LICENSE, CERTIFICATE, INSURANCE, OTHER).
   docAlertDays          String   @default("30,14,7")

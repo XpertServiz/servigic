@@ -11,6 +11,8 @@ const NAV = [
   { href: "/admin/payments", label: "Payments" },
   { href: "/admin/cancel-fees", label: "Cancellation fees" },
   { href: "/admin/visit-charges", label: "Visit charges" },
+  { href: "/admin/payment-checks", label: "Payment checks" },
+  { href: "/admin/honesty", label: "Honesty cards" },
   { href: "/admin/guarantee", label: "Guarantee claims" },
   { href: "/admin/price-guide", label: "Price guide" },
   { href: "/admin/payouts", label: "Payouts" },

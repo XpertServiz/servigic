@@ -9,6 +9,7 @@ import { cancelFeeRates, feeFor } from "@/lib/cancelFee";
 import { visitView } from "@/lib/visitCharge";
 import { claimView, guaranteeWindow } from "@/lib/guarantee";
 import { guaranteeOn, proVerificationOn } from "@/lib/features";
+import { honestyView, paymentView } from "@/lib/paymentCheck";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireRole("CUSTOMER", "PROVIDER");
@@ -68,6 +69,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       // Visit charge from the accepted bid, and what happened if the pro asked a higher price at the home.
       visitChargePKR: booking.visitChargePKR,
       visit: visitView(booking.visitCharge),
+      // Honest payment check (Customer 55 / Pro 51): the agreed cash, this side's answer, the other side's only once both answered.
+      amountCheck: paymentView(booking, isCustomer ? "CUSTOMER" : "PROVIDER"),
+      // Hadees cards: only for a Pakistan booking (the job's market on the server) while an admin has them switched on.
+      honesty: await honestyView(booking.job),
       jobsCompleted: booking.providerProfile.jobsCompleted,
       jobTitle: booking.job.title,
       categoryIcon: booking.job.category.icon,

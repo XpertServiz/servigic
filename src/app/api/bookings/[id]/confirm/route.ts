@@ -8,8 +8,13 @@ import { getPaymentMode } from "@/lib/featureFlags";
 import { postJournalEntryInPkr, SYSTEM_ACCOUNTS } from "@/lib/accounting/postJournalEntry";
 import { recomputeProviderStanding } from "@/lib/providerStanding";
 import { onBookingCompleted } from "@/lib/referrals";
+import { z } from "zod";
+import { recordPaymentAmount } from "@/lib/paymentCheck";
 
-export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+// Customer 55+ sends what he paid (and why, when it is not the agreed price). Older apps send nothing: unchanged behaviour.
+const paidSchema = z.object({ paidPKR: z.number().int().min(0).max(100000000), reason: z.string().trim().max(300).optional() }).partial();
+
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireRole("CUSTOMER");
   if (!auth.ok) return auth.response;
 
@@ -20,6 +25,14 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   }
   if (booking.status !== "DONE") {
     return NextResponse.json({ error: "This job hasn't been marked done yet" }, { status: 400 });
+  }
+
+  // The amount paid is saved first (a missing reason stops here, before anything is completed). The job then completes as
+  // always, with the commission on the agreed price; a different amount goes to Admin > Payment checks.
+  const paid = paidSchema.safeParse(await req.json().catch(() => ({})));
+  if (paid.success && paid.data.paidPKR !== undefined && booking.customerPaidPKR == null) {
+    const err = await recordPaymentAmount(id, "CUSTOMER", paid.data.paidPKR, paid.data.reason ?? null);
+    if (err) return NextResponse.json({ error: err, code: "PAYMENT_REASON" }, { status: 400 });
   }
 
   const paymentMode = await getPaymentMode();
