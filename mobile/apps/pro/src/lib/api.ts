@@ -56,7 +56,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers: {
       "Content-Type": "application/json",
       // What this build understands: the server only sends "price after visit" bids and bid voice notes to apps that say so.
-      "X-Servigic-Features": "pav,bidvoice",
+      "X-Servigic-Features": "pav,bidvoice,payamount",
       ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
       ...options.headers,
     },
@@ -512,7 +512,8 @@ export function getMessages(bookingId: string) {
 }
 
 export function sendMessage(bookingId: string, body: string) {
-  return request<{ message: Record<string, unknown> }>(`/api/bookings/${bookingId}/messages`, {
+  // hidden: the server hid a phone number / contact detail in this message (the sender is told).
+  return request<{ message: Record<string, unknown>; hidden?: boolean }>(`/api/bookings/${bookingId}/messages`, {
     method: "POST",
     body: JSON.stringify({ body }),
   });
@@ -783,4 +784,9 @@ export async function uploadVoice(fileUri: string): Promise<string> {
   } catch {}
   if (result.status < 200 || result.status >= 300 || !data.url) throw new ApiError(data.error ?? `Upload failed (${result.status})`, result.status);
   return data.url;
+}
+
+/** The amount received, once, after the job is marked done. Neither side sees the other's until both answered. */
+export function submitPaymentAmount(bookingId: string, amountPKR: number, reason?: string) {
+  return request<{ ok: true }>(`/api/mobile/bookings/${bookingId}/payment`, { method: "POST", body: JSON.stringify({ amountPKR, ...(reason ? { reason } : {}) }) });
 }

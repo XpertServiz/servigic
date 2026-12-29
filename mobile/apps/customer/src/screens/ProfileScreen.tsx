@@ -10,6 +10,7 @@ import { HeaderActions } from "../components/HeaderActions";
 import { Icon } from "../components/Icon";
 import { colors } from "../lib/theme";
 import { LANGUAGES, useI18n } from "../lib/i18n";
+import { HadeesSettingRow } from "../components/PaymentAnswer";
 import { navigateRoot } from "../navigation/ref";
 import { ReferralCard } from "../components/ReferralCard";
 import { SupportRow, WhatsAppBookRow } from "../components/AppNotices";
@@ -51,6 +52,8 @@ export default function ProfileScreen() {
         <Text style={styles.rowValue}>{currentLanguage?.native}</Text>
         <Icon name="chevron-right" size={14} color={colors.textFaint} />
       </Pressable>
+
+      <HadeesSettingRow rowStyle={styles.row} />
 
       <Pressable onPress={() => navigateRoot("Notifications")} style={styles.row}>
         <Icon name="bell" size={18} />

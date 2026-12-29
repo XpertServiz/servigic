@@ -1,7 +1,7 @@
 // 1:1 chat with the other party on a booking (D3C-Messages). Shared verbatim by
 // apps/customer and apps/pro.
 import React, { useCallback, useRef, useState } from "react";
-import { View, Text, FlatList, StyleSheet, TextInput, Pressable, KeyboardAvoidingView, Platform } from "react-native";
+import { View, Text, FlatList, StyleSheet, TextInput, Pressable, KeyboardAvoidingView, Platform, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -69,9 +69,11 @@ export default function MessageThreadScreen({ route, navigation }: Props) {
     setSending(true);
     haptic.light();
     try {
-      await api.sendMessage(bookingId, body.trim());
+      const res = await api.sendMessage(bookingId, body.trim());
       setBody("");
       load();
+      // A phone number (or other contact detail) was hidden by the server: say why, so the job stays in the app.
+      if (res.hidden) Alert.alert(t("chat.hiddenNote"));
     } finally {
       setSending(false);
     }

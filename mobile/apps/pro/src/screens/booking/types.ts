@@ -32,6 +32,10 @@ export interface BookingData {
   visit?: import("../../lib/api").VisitInfo | null;
   /** Booked from a "price after visit" bid: totalPKR is 0 until the customer accepts the price named at the home. */
   priceAfterVisit?: boolean;
+  /** Honest payment check (server 2026-12-29+): agreed cash, his answer, the customer's once both answered. */
+  amountCheck?: import("../../components/PaymentAnswer").AmountCheck;
+  /** Hadees cards for a Pakistan booking while switched on (null otherwise). */
+  honesty?: import("../../components/PaymentAnswer").Honesty;
 }
 
 export interface BookingActions {

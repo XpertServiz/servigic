@@ -22,6 +22,7 @@ import { colors, mapStyle, mapProvider } from "../lib/theme";
 import { enumLabel, STATUS_STEPS, statusStepIndex } from "../lib/status";
 import { useI18n } from "../lib/i18n";
 import { CancelBookingSheet } from "./CancelBookingSheet";
+import { AmountChoice, AmountStatus, HonestyBlock, amountToSend, type AmountCheck, type AmountValue, type Honesty } from "../components/PaymentAnswer";
 
 const CANCELLABLE_STATUSES = ["CONFIRMED", "ON_MY_WAY", "ARRIVED"];
 
@@ -69,6 +70,9 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { bookingId } = route.params;
   const [booking, setBooking] = useState<Record<string, unknown> | null>(null);
+  // Honest payment check (server sends amountCheck): "How much did you pay the Pro?"
+  const [amountValue, setAmountValue] = useState<AmountValue>({ mode: "agreed", amount: "", reason: "" });
+  const amountCheck = (booking?.amountCheck ?? null) as AmountCheck;
   const [method, setMethod] = useState<(typeof PAYMENT_METHODS)[number]>("EASYPAISA");
   const [proofUrl, setProofUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -167,15 +171,27 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
   }
 
   async function confirmDone() {
+    // New server: say how much was paid (agreed price, or a different amount with a reason).
+    let paid: { paidPKR: number; reason?: string } | undefined;
+    if (amountCheck) {
+      const r = amountToSend(amountCheck.agreedPKR, amountValue);
+      if ("error" in r) {
+        Alert.alert(t("pay.title"), t(r.error));
+        return;
+      }
+      paid = { paidPKR: r.amount, ...(r.reason ? { reason: r.reason } : {}) };
+    }
     setBusy(true);
     try {
-      await api.confirmBooking(bookingId);
+      await api.confirmBooking(bookingId, paid);
       haptic.success();
       setConfettiTrigger((n) => n + 1);
       // The rating chosen on the confirm card is saved straight away. If it
       // fails, the COMPLETED screen still offers the rating form.
       if (rating > 0) await api.submitReview(bookingId, rating, tags).catch(() => {});
       load();
+    } catch (e) {
+      Alert.alert(t("common.error"), e instanceof Error ? e.message : "");
     } finally {
       setBusy(false);
     }
@@ -346,7 +362,15 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
         {status === "DONE" && (
           <View style={styles.confirmCard}>
             <Text style={styles.confirmTitle}>{t("done.proMarkedDone")}</Text>
-            <Text style={styles.confirmSub}>{t("done.paySafe")}</Text>
+            {amountCheck ? (
+              <View style={{ marginTop: 10 }}>
+                <Text style={[styles.rateLabel, { marginTop: 0 }]}>{t("pay.title")}</Text>
+                <AmountChoice agreedPKR={amountCheck.agreedPKR} value={amountValue} onChange={setAmountValue} />
+                <HonestyBlock honesty={booking.honesty as Honesty} which="a" />
+              </View>
+            ) : (
+              <Text style={styles.confirmSub}>{t("done.paySafe")}</Text>
+            )}
 
             <Text style={styles.rateLabel}>{t("done.ratePro")}</Text>
             <View style={styles.starsRow}>
@@ -359,10 +383,11 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
 
             {!showDispute ? (
               <>
-                <GradientButton title={t("done.confirm")} onPress={confirmDone} disabled={busy} />
+                <GradientButton title={amountCheck ? t("pay.workDone") : t("done.confirm")} onPress={confirmDone} disabled={busy} />
                 <Pressable onPress={() => setShowDispute(true)} style={{ marginTop: 12, padding: 4 }}>
-                  <Text style={{ textAlign: "center", fontSize: 13, fontWeight: "700", color: colors.dangerSoft }}>{t("done.problem")}</Text>
+                  <Text style={{ textAlign: "center", fontSize: 13, fontWeight: "700", color: colors.dangerSoft }}>{amountCheck ? t("pay.problem") : t("done.problem")}</Text>
                 </Pressable>
+                {amountCheck && <Text style={styles.safetyNote}>🔒 {t("pay.customerNote")}</Text>}
               </>
             ) : (
               <View style={{ marginTop: 6 }}>
@@ -371,6 +396,41 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
               </View>
             )}
           </View>
+        )}
+
+        {status === "COMPLETED" && amountCheck && amountCheck.mine == null && (
+          // Completed without his answer (e.g. completed automatically): he can still say what he paid, for a few days.
+          <Card style={{ marginTop: 16 }}>
+            <Text style={styles.cardTitle}>{t("pay.title")}</Text>
+            <AmountChoice agreedPKR={amountCheck.agreedPKR} value={amountValue} onChange={setAmountValue} />
+            <HonestyBlock honesty={booking.honesty as Honesty} which="a" />
+            <View style={{ marginTop: 12 }}>
+              <Button
+                title={t("pay.save")}
+                loading={busy}
+                onPress={async () => {
+                  const r = amountToSend(amountCheck.agreedPKR, amountValue);
+                  if ("error" in r) return Alert.alert(t("pay.title"), t(r.error));
+                  setBusy(true);
+                  try {
+                    await api.submitPaymentAmount(bookingId, r.amount, r.reason);
+                    haptic.success();
+                    load();
+                  } catch (e) {
+                    Alert.alert(t("common.error"), e instanceof Error ? e.message : "");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              />
+            </View>
+          </Card>
+        )}
+        {done && amountCheck && amountCheck.mine != null && (
+          <Card style={{ marginTop: 16 }}>
+            <Text style={styles.cardTitle}>{t("pay.title")}</Text>
+            <AmountStatus check={amountCheck} otherRole="PROVIDER" />
+          </Card>
         )}
 
         {done && typeof booking.completionPhotoUrl === "string" && (
@@ -564,6 +624,7 @@ const styles = StyleSheet.create({
   trackPill: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
   mapCard: { height: 260, borderRadius: 18, overflow: "hidden", marginTop: 16, backgroundColor: "#0E0C0A" },
   mapPill: { position: "absolute", bottom: 10, left: 12, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999 },
+  safetyNote: { marginTop: 14, color: colors.textMuted, fontSize: 12, lineHeight: 18 },
   confirmCard: { marginTop: 16, backgroundColor: "rgba(245,166,35,0.07)", borderWidth: 1, borderColor: "rgba(245,166,35,0.25)", borderRadius: 16, padding: 18 },
   confirmTitle: { color: colors.text, fontSize: 15, fontWeight: "800", marginBottom: 4 },
   confirmSub: { color: colors.textSecondary, fontSize: 12, marginBottom: 14 },

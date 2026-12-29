@@ -43,7 +43,9 @@ export async function getHonestyConfig(): Promise<HonestyConfig> {
 
 /** The booking's country, from the job's place on the server (its market). Never the phone's GPS or language. Null = unknown. */
 export async function bookingCountry(job: { lat: number; lng: number; city: string }): Promise<string | null> {
-  const markets = await getMarkets().catch(() => []);
+  let markets = await getMarkets().catch(() => []);
+  // The cached list can be empty outside a request (or on a cold cache error): read it directly then.
+  if (markets.length === 0) markets = await getMarkets({ fresh: true }).catch(() => []);
   const m = marketForPoint(markets, { lat: job.lat, lng: job.lng }, job.city) ?? marketForCity(markets, job.city);
   return m?.countryCode ?? null;
 }

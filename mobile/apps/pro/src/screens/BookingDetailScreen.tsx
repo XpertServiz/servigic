@@ -168,8 +168,9 @@ export default function BookingDetailScreen({ route, navigation }: Props) {
     body = <OnTheWayView booking={booking} actions={actions} myLocation={myLocation} ctaLabel={t(action.labelKey)} canCancel={canCancel} extra={visitCard} />;
   } else if (status === "WORKING") {
     body = <JobActiveView booking={booking} actions={actions} extra={visitCard} />;
-  } else if (status === "DONE") {
-    body = <JobDoneView booking={booking} onBackToJobs={() => navigation.popToTop()} />;
+  } else if (status === "DONE" || (status === "COMPLETED" && booking.amountCheck && booking.amountCheck.mine == null && !booking.hasReview)) {
+    // Also after the customer confirmed first: the pro still enters the amount he received.
+    body = <JobDoneView booking={booking} onBackToJobs={() => navigation.popToTop()} onChanged={load} />;
   } else {
     body = (
       <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: 18, paddingBottom: 40 + insets.bottom }}>
