@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { SignOutButton } from "@/components/dashboard/SignOutButton";
 
 /** Phone layout of the dashboard navigation: a slim top bar; the menu opens as a compact list over the content. */
-export function MobileNav({ brand, navItems, userLabel }: { brand: string; navItems: { href: string; label: string }[]; userLabel: string }) {
+export function MobileNav({ brand, navItems, userLabel }: { brand: string; navItems: { href: string; label: string; section?: string }[]; userLabel: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -50,13 +50,15 @@ export function MobileNav({ brand, navItems, userLabel }: { brand: string; navIt
             {navItems.map((item) => {
               const isActive = active?.href === item.href;
               return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`block border-b border-border-subtle/60 px-3 py-2.5 text-[14px] font-semibold ${isActive ? "bg-accent/10 text-accent" : "text-text-muted"}`}
-                >
-                  {item.label}
-                </Link>
+                <Fragment key={item.href}>
+                  {item.section && <p className="px-3 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wide text-accent">{item.section}</p>}
+                  <Link
+                    href={item.href}
+                    className={`block border-b border-border-subtle/60 px-3 py-2.5 text-[14px] font-semibold ${isActive ? "bg-accent/10 text-accent" : "text-text-muted"}`}
+                  >
+                    {item.label}
+                  </Link>
+                </Fragment>
               );
             })}
           </nav>

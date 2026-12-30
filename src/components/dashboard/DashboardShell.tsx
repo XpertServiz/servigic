@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { SignOutButton } from "@/components/dashboard/SignOutButton";
@@ -14,7 +15,7 @@ export function DashboardShell({
   children,
 }: {
   brand: string;
-  navItems: { href: string; label: string }[];
+  navItems: { href: string; label: string; section?: string }[];
   userLabel: string;
   children: React.ReactNode;
 }) {
@@ -29,13 +30,16 @@ export function DashboardShell({
         </Link>
         <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pr-1">
           {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="rounded-[7px] px-2.5 py-1.5 text-[13px] font-semibold leading-tight text-text-muted hover:bg-bg-elevated-2 hover:text-text"
-            >
-              {item.label}
-            </Link>
+            <Fragment key={item.href}>
+              {/* Optional group heading above the first item of a group (admin menu). */}
+              {item.section && <p className="px-2.5 pb-0.5 pt-3 text-[10.5px] font-bold uppercase tracking-wide text-accent">{item.section}</p>}
+              <Link
+                href={item.href}
+                className="rounded-[7px] px-2.5 py-1.5 text-[13px] font-semibold leading-tight text-text-muted hover:bg-bg-elevated-2 hover:text-text"
+              >
+                {item.label}
+              </Link>
+            </Fragment>
           ))}
         </nav>
         <div className="mt-3 border-t border-border-subtle pt-3">
