@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "com.servigic.pro",
-      "versionCode": 51,
+      "versionCode": 52,
       "adaptiveIcon": {
         "backgroundColor": "#FFB800",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -92,6 +92,7 @@
         }
       ],
       "./plugins/withKeepRawResources",
+      "./plugins/withOptionalMicrophone",
       "./plugins/withNoLocationService",
       "expo-localization",
       [

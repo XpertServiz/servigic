@@ -89,8 +89,10 @@ export function VoiceRecorder({ value, onChange, label, texts }: { value: VoiceV
       await recorder.prepareToRecordAsync();
       recorder.record();
       setPhase("recording");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("voice.failed"));
+    } catch {
+      // No microphone (or it can't be opened): a short message; the voice note is optional, so the form still works.
+      await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+      setError(t("voice.noMic"));
     }
   }
 
