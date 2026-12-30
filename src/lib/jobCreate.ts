@@ -28,11 +28,13 @@ export async function createAndDispatchJob(customerId: string, data: NewJobInput
     data.urgency === "EMERGENCY"
       ? new Date(Date.now() + EMERGENCY_BIDDING_WINDOW_MIN * 60 * 1000)
       : new Date(Date.now() + STANDARD_BIDDING_WINDOW_HOURS * 60 * 60 * 1000);
-  // A job booked for a time soon must be decided before then: bidding closes an hour before the arrival window
-  // (never sooner than 30 minutes from now).
+  // A job booked for a time soon must be decided in time: bidding closes an hour before the arrival window ENDS, so the
+  // pro still has an hour to come (never sooner than 30 minutes from now). "Today, evening 4-8" posted at 3:49 PM stays
+  // open until 7 PM, not 4:19 PM.
   if (data.urgency === "SCHEDULED" && data.scheduledAt) {
-    const beforeStart = new Date(new Date(data.scheduledAt).getTime() - 60 * 60 * 1000);
-    if (beforeStart < biddingClosesAt) biddingClosesAt = new Date(Math.max(beforeStart.getTime(), Date.now() + 30 * 60 * 1000));
+    const windowEnd = new Date(data.scheduledAt).getTime() + (data.scheduledWindowMins ?? 60) * 60 * 1000;
+    const beforeEnd = new Date(windowEnd - 60 * 60 * 1000);
+    if (beforeEnd < biddingClosesAt) biddingClosesAt = new Date(Math.max(beforeEnd.getTime(), Date.now() + 30 * 60 * 1000));
   }
 
   const areaLabel = await areaLabelForPin(data.city, data.areaLabel, data.lat, data.lng);

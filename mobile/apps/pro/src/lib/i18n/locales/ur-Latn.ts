@@ -979,6 +979,7 @@ export const urLatn: Partial<Record<TKey, string>> = {
   "voice.playFailed": "Voice note nahi chal saka",
   "voice.failed": "Voice note save nahi ho saka. Dobara koshish karein ya likh dein.",
   "voice.noMic": "Is phone par voice note nahi chal sakta (mic nahi mila). Aap iske baghair aage barh sakte hain.",
+  "bids.closedNote": "Ye request band ho chuki hai. Upar \"Meri request khuli rakhein\" dabayein, phir ye offer qabool kar sakte hain.",
   "voice.permTitle": "Mic istemal karein?",
   "voice.permBody": "Servigic sirf button dabane par aapki awaaz record karta hai, taake pros ko masle ka chhota voice note bheja ja sake.",
   "voice.permAllow": "Aage barhein",

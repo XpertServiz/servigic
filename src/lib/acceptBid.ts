@@ -11,7 +11,15 @@ class BidUnavailableError extends Error {}
 
 export type AcceptBidResult =
   | { ok: true; booking: Awaited<ReturnType<typeof prisma.booking.create>> }
-  | { ok: false; status: number; error: string };
+  | { ok: false; status: number; error: string; code?: string };
+
+// The request closed (time ran out) while this offer was still waiting. Sent in the customer's language so that every
+// app version (old ones show the server text as is) tells them how to accept it: reopen the request first.
+const JOB_CLOSED_TEXT: Record<string, string> = {
+  en: "This request has closed. Tap \"Keep my request open\" first, then accept this offer.",
+  ur_Latn: "Ye request band ho chuki hai. Pehle \"Meri request khuli rakhein\" dabayein, phir ye offer qabool karein.",
+  ur: "یہ درخواست بند ہو چکی ہے۔ پہلے \"درخواست کھلی رکھیں\" دبائیں، پھر یہ پیشکش قبول کریں۔",
+};
 
 // Accepting a bid = booking the pro. Shared by the customer's own accept (POST /api/bids/[id]/accept) and by
 // an admin confirming on the customer's behalf (adminId set), so both paths book, charge commission and
@@ -26,6 +34,10 @@ export async function acceptBid(bidId: string, customerId: string, opts: { admin
   }
   if (bid.status !== "PENDING") {
     return { ok: false, status: 400, error: "This bid is no longer available" };
+  }
+  if (bid.job.status === "EXPIRED") {
+    const lang = opts.adminId ? "en" : (await prisma.user.findUnique({ where: { id: customerId }, select: { language: true } }))?.language ?? "en";
+    return { ok: false, status: 409, code: "JOB_CLOSED", error: JOB_CLOSED_TEXT[lang] ?? JOB_CLOSED_TEXT.en };
   }
 
   const paymentMode = await getPaymentMode();

@@ -258,7 +258,13 @@ export default function JobDetailScreen({ route, navigation }: Props) {
               <VoicePlayer url={bid.voiceNoteUrl} seconds={bid.voiceNoteSeconds ?? undefined} />
             </View>
           )}
-          {bid.status === "PENDING" && (
+          {/* The request closed while this offer was waiting: it can be accepted only after "Keep my request open" (above). */}
+          {bid.status === "PENDING" && job.status === "EXPIRED" && (
+            <View style={styles.notice}>
+              <Text style={styles.noticeBody}>{t("bids.closedNote")}</Text>
+            </View>
+          )}
+          {bid.status === "PENDING" && job.status !== "EXPIRED" && (
             <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
               <View style={{ flex: 1 }}>
                 <Button title={t("common.accept")} onPress={() => accept(bid.id)} loading={busyBidId === bid.id} />

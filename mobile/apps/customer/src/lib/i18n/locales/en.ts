@@ -1032,6 +1032,7 @@ export const en = {
   "voice.playFailed": "Could not play the voice note",
   "voice.failed": "The voice note could not be saved. Please try again or type instead.",
   "voice.noMic": "Voice notes don't work on this phone (no microphone found). You can continue without one.",
+  "bids.closedNote": "This request has closed. Tap \"Keep my request open\" above, then you can accept this offer.",
   "voice.permTitle": "Use the microphone?",
   "voice.permBody": "Servigic records your voice only while you tap the button, to send pros a short voice note about the problem.",
   "voice.permAllow": "Continue",
