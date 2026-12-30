@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { Lead } from "@prisma/client";
@@ -22,9 +22,33 @@ function leadInArea(l: Pick<Lead, "areaLabel" | "areaRaw" | "addressText" | "not
 }
 
 type AiResult = { priorityScore: number; likelySoloOperator: boolean; outreachMessage: string };
+/** An admin note on a lead (newest first). */
+export type LeadNote = { note: string; adminName: string | null; createdAt: string };
 
-export function LeadsClient({ initialLeads, aiQualifierEnabled, places, fetchPaused = false }: { initialLeads: Lead[]; aiQualifierEnabled: boolean; places: LeadPlaceCountry[]; fetchPaused?: boolean }) {
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+export function LeadsClient({ initialLeads, aiQualifierEnabled, places, fetchPaused = false, initialNotes = {} }: { initialLeads: Lead[]; aiQualifierEnabled: boolean; places: LeadPlaceCountry[]; fetchPaused?: boolean; initialNotes?: Record<string, LeadNote[]> }) {
   const router = useRouter();
+  const [notes, setNotes] = useState<Record<string, LeadNote[]>>(initialNotes);
+  const [openNotes, setOpenNotes] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+
+  async function saveNote(leadId: string) {
+    const note = draft.trim();
+    if (!note || savingNote) return;
+    setSavingNote(true);
+    const res = await fetch(`/api/admin/leads/${leadId}/notes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note }) }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    setSavingNote(false);
+    if (!res?.ok || !data.note) {
+      toast.error(data.error ?? "Note not saved. Please try again.");
+      return;
+    }
+    setNotes((n) => ({ ...n, [leadId]: [data.note as LeadNote, ...(n[leadId] ?? [])] }));
+    setDraft("");
+    toast.success("Note saved");
+  }
   const [trade, setTrade] = useState<(typeof TRADES)[number]>("PLUMBER");
   const [countryCode, setCountryCode] = useState(places.some((c) => c.code === "PK") ? "PK" : places[0]?.code ?? "");
   const country = places.find((c) => c.code === countryCode);
@@ -444,14 +468,18 @@ export function LeadsClient({ initialLeads, aiQualifierEnabled, places, fetchPau
               <th className="p-4">Status</th>
               <th className="p-4">AI Priority</th>
               <th className="p-4">Outreach</th>
+              <th className="p-4">Notes</th>
             </tr>
           </thead>
           <tbody>
             {pagedLeads.map((lead) => {
               const ai = aiResults[lead.id];
               const message = ai?.outreachMessage ?? buildOutreachMessage(lead.businessName, TRADE_LABELS[lead.trade]?.name ?? lead.trade, lead.city);
+              const leadNotes = notes[lead.id] ?? [];
+              const isOpen = openNotes === lead.id;
               return (
-                <tr key={lead.id} className="border-t border-border-subtle">
+                <Fragment key={lead.id}>
+                <tr className="border-t border-border-subtle">
                   <td className="p-4">
                     <input type="checkbox" checked={selected.has(lead.id)} onChange={() => toggleSelect(lead.id)} />
                   </td>
@@ -504,12 +532,63 @@ export function LeadsClient({ initialLeads, aiQualifierEnabled, places, fetchPau
                       WhatsApp →
                     </a>
                   </td>
+                  <td className="p-4 max-w-[240px]">
+                    {leadNotes[0] && <p className="mb-1 line-clamp-2 text-xs text-text-muted" title={leadNotes[0].note}>{leadNotes[0].note}</p>}
+                    <button
+                      onClick={() => {
+                        setOpenNotes(isOpen ? null : lead.id);
+                        setDraft("");
+                      }}
+                      className="whitespace-nowrap text-xs font-semibold text-accent"
+                    >
+                      📝 {leadNotes.length ? `Notes (${leadNotes.length})` : "Add note"}
+                    </button>
+                  </td>
                 </tr>
+                {isOpen && (
+                  <tr className="bg-bg-elevated">
+                    <td colSpan={9} className="p-4">
+                      <div className="flex flex-col gap-3 md:flex-row">
+                        <div className="flex-1">
+                          <textarea
+                            value={draft}
+                            onChange={(e) => setDraft(e.target.value)}
+                            maxLength={2000}
+                            rows={3}
+                            autoFocus
+                            placeholder={`What did ${lead.businessName} say? e.g. "Interested, call back Monday 5 pm", "Has 2 helpers, works in Gulshan"`}
+                            className="w-full rounded-[8px] border border-border-subtle bg-bg-elevated-2 p-3 text-sm"
+                          />
+                          <div className="mt-2 flex gap-2">
+                            <button onClick={() => saveNote(lead.id)} disabled={savingNote || !draft.trim()} className="rounded-[8px] bg-accent px-4 py-2 text-xs font-bold text-black disabled:opacity-50">
+                              {savingNote ? "Saving..." : "Save note"}
+                            </button>
+                            <button onClick={() => setOpenNotes(null)} className="rounded-[8px] border border-border-subtle px-4 py-2 text-xs font-semibold text-text-muted">
+                              Close
+                            </button>
+                          </div>
+                        </div>
+                        <div className="max-h-56 flex-1 space-y-2 overflow-y-auto">
+                          {leadNotes.length === 0 && <p className="text-xs text-text-muted">No notes yet.</p>}
+                          {leadNotes.map((n, i) => (
+                            <div key={i} className="rounded-[8px] border border-border-subtle p-2">
+                              <p className="whitespace-pre-wrap text-sm">{n.note}</p>
+                              <p className="mt-1 text-[11px] text-text-muted">
+                                {n.adminName ?? "Admin"} · {when(n.createdAt)}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               );
             })}
             {filteredLeads.length === 0 && (
               <tr>
-                <td colSpan={8} className="p-6 text-center text-text-muted">
+                <td colSpan={9} className="p-6 text-center text-text-muted">
                   {initialLeads.length === 0 ? "No leads yet — fetch some above." : "No leads match these filters."}
                 </td>
               </tr>

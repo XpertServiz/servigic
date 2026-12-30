@@ -2,10 +2,10 @@ import { prisma } from "@/lib/prisma";
 import { getFeatureFlags } from "@/lib/featureFlags";
 import { placesUsage } from "@/lib/placesUsage";
 import { getLeadPlaces } from "@/lib/leadPlaces";
-import { LeadsClient } from "./LeadsClient";
+import { LeadsClient, type LeadNote } from "./LeadsClient";
 
 export default async function AdminLeadsPage() {
-  const [leads, flags, places, usage] = await Promise.all([
+  const [leads, flags, places, usage, noteRows] = await Promise.all([
     // No `take` cap — older leads were silently invisible once total count
     // passed 200. Client-side pagination (LeadsClient) handles display in
     // pages of 50 over the full set fetched here.
@@ -13,7 +13,11 @@ export default async function AdminLeadsPage() {
     getFeatureFlags(),
     getLeadPlaces(),
     placesUsage(),
+    // Admin notes (newest first), shown in the Notes column.
+    prisma.leadActivity.findMany({ where: { kind: "NOTE", note: { not: null } }, orderBy: { createdAt: "desc" }, select: { leadId: true, note: true, adminName: true, createdAt: true } }),
   ]);
+  const notes: Record<string, LeadNote[]> = {};
+  for (const r of noteRows) (notes[r.leadId] ??= []).push({ note: r.note ?? "", adminName: r.adminName, createdAt: r.createdAt.toISOString() });
   const pct = usage.limit > 0 ? Math.min(100, Math.round((usage.used / usage.limit) * 100)) : 100;
   const tone = pct >= 90 ? "bg-danger" : pct >= 70 ? "bg-accent" : "bg-secondary";
 
@@ -38,7 +42,7 @@ export default async function AdminLeadsPage() {
           </div>
         </div>
       </div>
-      <LeadsClient initialLeads={leads} aiQualifierEnabled={flags.aiLeadQualifier} places={places} fetchPaused={usage.left <= 0} />
+      <LeadsClient initialLeads={leads} aiQualifierEnabled={flags.aiLeadQualifier} places={places} fetchPaused={usage.left <= 0} initialNotes={notes} />
     </div>
   );
 }
