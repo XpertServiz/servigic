@@ -122,8 +122,11 @@ export async function POST(req: Request) {
   await signTerms(user.id);
 
   if (role === "PROVIDER") {
+    // A new pro starts at the largest service radius allowed (Admin setting, 30 km), so he sees every job he could reach; he
+    // can make it smaller in Profile.
+    const radius = (await prisma.siteSettings.findUnique({ where: { id: "singleton" }, select: { proRadiusMaxKm: true } }).catch(() => null))?.proRadiusMaxKm ?? 30;
     const profile = await prisma.providerProfile.create({
-      data: { userId: user.id, displayName: name },
+      data: { userId: user.id, displayName: name, serviceRadiusKm: radius },
     });
     const wanted = (parsed.data.trades ?? []).filter((x): x is Trade => (TRADES as readonly string[]).includes(x));
     if (wanted.length > 0) {
