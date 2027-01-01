@@ -40,7 +40,8 @@ import { useNotificationTaps } from "../lib/notificationNav";
 export type AuthStackParamList = {
   Login: undefined;
   Signup: undefined;
-  VerifyOtp: { userId: string };
+  /** phone + password (Pro 53): the pro is signed in right after the code, so his sign-up documents reach the admins at once. */
+  VerifyOtp: { userId: string; phone?: string; password?: string };
   ForgotPassword: undefined;
   Language: undefined;
 };

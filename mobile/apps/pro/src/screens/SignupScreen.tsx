@@ -5,7 +5,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { AuthStackParamList } from "../navigation/RootNavigator";
 import * as api from "../lib/api";
-import { Button, Field, PhoneField, usePhoneInput } from "../components/ui";
+import { Button, Field, PhoneField, SelectField, usePhoneInput } from "../components/ui";
+import { countryByCode, type CountryCode } from "../lib/phone";
+import { useAuth } from "../lib/auth";
+import { confirmIdPhoto } from "../lib/idOcr";
 import { Icon } from "../components/Icon";
 import { colors } from "../lib/theme";
 import { useT, useI18n } from "../lib/i18n";
@@ -19,7 +22,6 @@ import { authErrorMessage } from "../lib/authErrors";
 import { AcceptAgreement, type TermsAcceptance } from "../components/AcceptAgreement";
 import { savePendingDocs } from "../lib/pendingDocs";
 import { idDocKind } from "../lib/idDoc";
-import { looksLikeIdDocument } from "../lib/idOcr";
 import { useTradeOptions, MAX_SIGNUP_TRADES } from "../lib/tradeList";
 import { enumLabel } from "../lib/status";
 import { SelfieCaptureModal } from "../components/SelfieCaptureModal";
@@ -30,6 +32,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, "Signup">;
 export default function SignupScreen({ navigation }: Props) {
   const t = useT();
   const { td } = useI18n();
+  const { signIn } = useAuth();
   const insets = useSafeAreaInsets();
   const [name, setName] = useState("");
   const phone = usePhoneInput();
@@ -51,7 +54,26 @@ export default function SignupScreen({ navigation }: Props) {
   const [cnicBackUri, setCnicBackUri] = useState<string | null>(null);
   const [selfieOpen, setSelfieOpen] = useState(false);
   const [trades, setTrades] = useState<string[]>([]);
-  const tradeOptions = useTradeOptions(phone.country, phone.country === "PK" ? "Karachi" : undefined);
+  // (Pro 53) Where he works: country and city chosen here, so a Karachi pro is a Karachi pro from the first minute (before,
+  // the server guessed a city for the country, and made Karachi pros "Lahore"). His phone's GPS can still correct it later.
+  const [places, setPlaces] = useState<{ code: string; cities: { name: string; live: boolean }[] }[]>([]);
+  const [workCountry, setWorkCountry] = useState<string | null>(null);
+  const [workCountryTouched, setWorkCountryTouched] = useState(false);
+  const [workCity, setWorkCity] = useState<string | null>(null);
+  useEffect(() => {
+    api.getSignupCities().then(({ countries }) => setPlaces(countries)).catch(() => setPlaces([]));
+  }, []);
+  // The country follows the phone number's country until he picks one himself.
+  useEffect(() => {
+    if (places.length === 0 || workCountryTouched) return;
+    const c = places.find((p) => p.code === phone.country)?.code ?? places.find((p) => p.code === "PK")?.code ?? places[0].code;
+    setWorkCountry(c);
+  }, [places, phone.country, workCountryTouched]);
+  const citiesHere = places.find((p) => p.code === workCountry)?.cities ?? [];
+  useEffect(() => {
+    if (citiesHere.length > 0 && !citiesHere.some((c) => c.name === workCity)) setWorkCity(citiesHere[0].name);
+  }, [workCountry, places]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tradeOptions = useTradeOptions(workCountry ?? phone.country, workCity ?? (phone.country === "PK" ? "Karachi" : undefined));
   const toggleTrade = (x: string) => setTrades((cur) => (cur.includes(x) ? cur.filter((y) => y !== x) : cur.length >= MAX_SIGNUP_TRADES ? cur : [...cur, x]));
   const docName = t(`signup.doc.${idDocKind(phone.country)}` as "signup.doc.id");
 
@@ -70,7 +92,9 @@ export default function SignupScreen({ navigation }: Props) {
         const res = gallery ? await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 }) : await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.7 });
         if (res.canceled || !res.assets[0]) return;
         // Only a real ID document is accepted here: a selfie or any other picture is refused.
-        if (!(await looksLikeIdDocument(res.assets[0].uri, side))) return setError(t("signup.notAnId"));
+        // The text reader can miss a real card (glare, dark photo): he is told, and may retake it or use it anyway. A person
+        // checks every ID before approval, so a real card is never refused here.
+        if (!(await confirmIdPhoto(res.assets[0].uri, side, t))) return;
         set(res.assets[0].uri);
       } catch {
         setError(t("kyc.uploadFailed"));
@@ -116,18 +140,27 @@ export default function SignupScreen({ navigation }: Props) {
     try {
       // Market config (handoff section 11.6): sign up into the market for the user's country. Without market
       // config (older backend / offline) keep the legacy default so nobody is locked out.
-      const cfg = await loadMarketConfig(null);
-      const city = cfg && !cfg.legacyOpen ? cfg.market?.cities?.[0] : "Karachi";
+      // The city he chose; only if the list could not be loaded, the market's main city as before.
+      let city = workCity ?? undefined;
+      if (!city) {
+        const cfg = await loadMarketConfig(null);
+        city = cfg && !cfg.legacyOpen ? cfg.market?.cities?.[0] : "Karachi";
+      }
       const { userId, verified } = await api.register({ role: "PROVIDER", name, phone: phone.e164, email, password, confirmPassword: confirm, ...(city ? { city } : {}), ...(referralCode.trim() ? { referralCode: referralCode.trim() } : {}), deviceId: await getDeviceId(), country: phone.country, terms, trades });
       // (Pro 50) The trades go with the sign-up itself, so the admins see them at once; the photos follow after the first sign-in.
       await savePendingDocs({ phone: phone.e164, cnicUri, cnicBackUri, selfieUri, photoConsent, trades }).catch(() => {});
-      // Second role on a number that is already verified: nothing to confirm, just sign in.
+      // Second role on a number that is already verified: nothing to confirm, signed in at once, so his documents reach the
+      // admins now (they are uploaded right after sign-in), not only when he comes back and signs in himself.
       if (verified) {
         Alert.alert(t("auth.linkedDone"));
-        navigation.replace("Login");
+        try {
+          await signIn(phone.e164, password);
+        } catch {
+          navigation.replace("Login");
+        }
         return;
       }
-      navigation.replace("VerifyOtp", { userId });
+      navigation.replace("VerifyOtp", { userId, phone: phone.e164, password });
     } catch (e) {
       setError(authErrorMessage(e, t, "PROVIDER"));
     } finally {
@@ -157,6 +190,24 @@ export default function SignupScreen({ navigation }: Props) {
 
         <Field label={t("auth.fullName")} value={name} onChangeText={setName} />
         <PhoneField phone={phone} />
+        {places.length > 0 && (
+          <>
+            <SelectField
+              label={t("signup.workCountry")}
+              value={workCountry}
+              options={places.map((p) => {
+                const c = countryByCode(p.code as CountryCode);
+                return { value: p.code, label: c ? `${c.flag}  ${c.name}` : p.code };
+              })}
+              onChange={(v) => {
+                setWorkCountryTouched(true);
+                setWorkCountry(v);
+              }}
+            />
+            <SelectField label={t("signup.workCity")} value={workCity} options={citiesHere.map((c) => ({ value: c.name, label: c.name }))} onChange={setWorkCity} />
+            <Text style={[styles.docsSub, { marginTop: -8 }]}>{t("signup.workCityHint")}</Text>
+          </>
+        )}
         <Field
           label={t("auth.email")}
           keyboardType="email-address"

@@ -23,3 +23,8 @@
 - Fair price guide: `src/lib/fairPrice.ts`, model `PriceGuideItem`, editor `/admin/price-guide`, nightly `/api/cron/price-guide` (25th-75th percentile of 90 days of completed bookings). Not the same as `PriceBenchmark` / `priceGuide.ts` (customer offer hints).
 - Jobs: `Job.source` (app/website/whatsapp/admin), voice note fields, `bookingType`/`preferredDate`/`preferredSlot` (normal maps to SCHEDULED + scheduledAt, urgent to EMERGENCY).
 - Apps: Roman Urdu locale `ur-Latn` (`locales/ur-Latn.ts`, shared by both apps; DB enum value `ur_Latn`). Both apps record audio (RECORD_AUDIO, since Pro 51: the bid voice note); the microphone is declared not required (`plugins/withOptionalMicrophone.js`) so Play doesn't hide the apps from devices without one. The Customer app also declares camera/autofocus not required (photos can come from the gallery); the Pro app keeps the camera required (face check at every open).
+
+## Pro city and sign-up
+- Pro 53+ asks the work country and city at sign-up (list from `/api/mobile/cities`, switched-on zones, main city first). `marketForCountry` prefers the country's main city (`countryProfile` order), never simply the first zone listed.
+- A pro without a work pin gets his city and a starting pin from his live GPS (`/api/mobile/provider/location`). Job alerts need a work pin AND `user.city` equal to the job's city.
+- Pro 53 signs the pro in right after the OTP code (photos picked at sign-up upload after sign-in). The ID photo check asks "retake or use anyway" instead of refusing.

@@ -3,6 +3,7 @@
 // anything: a human approves every Pro (spec §4.4). Every step is best-effort —
 // if ML Kit is unavailable or reads nothing, the Pro simply submits the photo
 // and the reviewer checks it by eye.
+import { Alert } from "react-native";
 import { extractTextFromImage, isSupported } from "expo-text-extractor";
 
 export interface IdOcr {
@@ -86,11 +87,28 @@ export async function looksLikeIdDocument(uri: string, side: "front" | "back"): 
     if (side === "back") return lines.length >= 3 && letters >= 20;
     const hasNumber = Boolean(findIdNumber(text)) || /\b\d{9,12}\b/.test(text);
     const hasDate = /\b\d{2}[./-]\d{2}[./-]\d{4}\b|\b\d{4}[./-]\d{2}[./-]\d{2}\b/.test(text);
-    const hasWords = /(identity|national|card|licen[cs]e|driver|driving|kingdom|republic|islamic|pakistan|saudi|iqama|resident|permit|date of|birth|expiry|issue|holder|nationality|الإقامة|اقامة|هوية|بطاقة|رخصة|المملكة|وزارة|شناختی|کارڈ|پاکستان|اسلامی|لائسنس)/i.test(text);
-    return lines.length >= 4 && letters >= 25 && (hasNumber || hasDate || hasWords);
+    const hasWords = /(identity|national|card|licen[cs]e|driver|driving|kingdom|republic|islamic|pakistan|saudi|iqama|resident|permit|date of|birth|expiry|issue|holder|nationality|gender|father|name|الإقامة|اقامة|هوية|بطاقة|رخصة|المملكة|وزارة|شناختی|کارڈ|پاکستان|اسلامی|لائسنس)/i.test(text);
+    // Any one sign of a card is enough (a CNIC front with glare may give only a few readable lines).
+    return (hasNumber || hasDate || hasWords) && letters >= 10;
   } catch {
     return true;
   }
+}
+
+/**
+ * The ID photo check used on the sign-up and documents screens. When the photo does not look like a card, the pro is asked
+ * to retake it or use it anyway: the reader can miss a real card (glare, dark photo, worn card), and a person checks every ID
+ * before approval, so a real card is never refused outright. Resolves true = use this photo.
+ */
+export async function confirmIdPhoto(uri: string, side: "front" | "back", t: (key: never) => string): Promise<boolean> {
+  if (await looksLikeIdDocument(uri, side)) return true;
+  const tr = t as unknown as (key: string) => string;
+  return new Promise((resolve) => {
+    Alert.alert(tr("signup.notAnIdTitle"), tr("signup.notAnIdAsk"), [
+      { text: tr("signup.retake"), style: "cancel", onPress: () => resolve(false) },
+      { text: tr("signup.useAnyway"), onPress: () => resolve(true) },
+    ], { cancelable: true, onDismiss: () => resolve(false) });
+  });
 }
 
 export async function readIdCard(uri: string): Promise<IdOcr | null> {

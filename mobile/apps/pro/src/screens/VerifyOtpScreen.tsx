@@ -8,6 +8,7 @@ import { Button, Field } from "../components/ui";
 import { GlowBackground } from "../components/ds";
 import { colors } from "../lib/theme";
 import { useT } from "../lib/i18n";
+import { useAuth } from "../lib/auth";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "VerifyOtp">;
 
@@ -15,6 +16,7 @@ export default function VerifyOtpScreen({ route, navigation }: Props) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const { userId } = route.params;
+  const { signIn } = useAuth();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -25,6 +27,16 @@ export default function VerifyOtpScreen({ route, navigation }: Props) {
     setLoading(true);
     try {
       await api.verifyOtp(userId, code);
+      // Signed in at once (no second sign-in): the ID and selfie picked at sign-up are uploaded right after sign-in, so they
+      // reach the admins now. If that sign-in fails for any reason, the sign-in screen as before.
+      if (route.params.phone && route.params.password) {
+        try {
+          await signIn(route.params.phone, route.params.password);
+          return;
+        } catch {
+          // fall through
+        }
+      }
       navigation.replace("Login");
     } catch (e) {
       setError(e instanceof Error ? e.message : t("auth.verifyFailed"));

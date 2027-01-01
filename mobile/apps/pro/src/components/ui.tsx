@@ -269,6 +269,67 @@ function CountryPicker({
   );
 }
 
+/** A dropdown: shows the chosen option, opens a list to pick another. */
+export function SelectField({
+  label,
+  value,
+  options,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  value: string | null;
+  options: { value: string; label: string; note?: string }[];
+  onChange: (v: string) => void;
+  placeholder?: string;
+}) {
+  const t = useT();
+  const insets = useSafeAreaInsets();
+  const [open, setOpen] = useState(false);
+  const chosen = options.find((o) => o.value === value);
+  return (
+    <View style={{ marginBottom: 16 }}>
+      <Text style={styles.label}>{label}</Text>
+      <Pressable onPress={() => setOpen(true)} style={[styles.inputWrap, { minHeight: 50 }]} accessibilityRole="button" accessibilityLabel={label}>
+        <Text style={{ flex: 1, color: chosen ? colors.text : colors.textFaint, fontSize: 15 }} numberOfLines={1}>
+          {chosen?.label ?? placeholder ?? ""}
+        </Text>
+        <Text style={{ color: colors.textFaint, fontSize: 10 }}>▼</Text>
+      </Pressable>
+      <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)} statusBarTranslucent navigationBarTranslucent>
+        <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.6)" }}>
+          <View style={[styles.pickerSheet, { paddingBottom: 18 + insets.bottom }]}>
+            <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
+              <Text style={{ flex: 1, color: colors.text, fontSize: 17, fontWeight: "800" }}>{label}</Text>
+              <Pressable onPress={() => setOpen(false)} hitSlop={10}>
+                <Text style={{ color: colors.accent, fontWeight: "700" }}>{t("common.cancel")}</Text>
+              </Pressable>
+            </View>
+            <FlatList
+              data={options}
+              keyExtractor={(o) => o.value}
+              renderItem={({ item }) => (
+                <Pressable
+                  onPress={() => {
+                    onChange(item.value);
+                    setOpen(false);
+                  }}
+                  style={[styles.countryRow, item.value === value && { backgroundColor: colors.accentTint }]}
+                >
+                  <Text style={{ flex: 1, color: colors.text, fontSize: 15 }} numberOfLines={1}>
+                    {item.label}
+                  </Text>
+                  {!!item.note && <Text style={{ color: colors.textMuted, fontSize: 12 }}>{item.note}</Text>}
+                </Pressable>
+              )}
+            />
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
 export function Card({ children, style }: { children: React.ReactNode; style?: object }) {
   return <View style={[styles.card, style]}>{children}</View>;
 }

@@ -118,6 +118,11 @@ export function register(input: {
   });
 }
 
+/** Countries and cities a pro can pick at sign-up (switched-on service zones, main city first). */
+export function getSignupCities() {
+  return request<{ countries: { code: string; cities: { name: string; live: boolean }[] }[] }>("/api/mobile/cities");
+}
+
 // ─── Forgot password (works before login) ───
 export function forgotPassword(phone: string) {
   return request<{ sent: true }>("/api/auth/forgot-password", { method: "POST", body: JSON.stringify({ phone }) });

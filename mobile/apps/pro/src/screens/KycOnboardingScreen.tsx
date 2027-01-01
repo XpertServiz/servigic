@@ -11,7 +11,7 @@ import { HeaderActions } from "../components/HeaderActions";
 import { Icon } from "../components/Icon";
 import { colors } from "../lib/theme";
 import { useAuth } from "../lib/auth";
-import { readIdCard, looksLikeIdDocument, type IdOcr } from "../lib/idOcr";
+import { readIdCard, confirmIdPhoto, type IdOcr } from "../lib/idOcr";
 import { useI18n, useT } from "../lib/i18n";
 import { countryFromPhone, idDocKind } from "../lib/idDoc";
 import { SelfieCaptureModal } from "../components/SelfieCaptureModal";
@@ -55,10 +55,7 @@ export default function KycOnboardingScreen({ onSubmitted, rejectedReason }: { o
     const asset = await captureImage(isId && cameraOnly);
     if (asset === "denied") return setError(t("signup.cameraNeeded"));
     if (!asset) return;
-    if (isId && !(await looksLikeIdDocument(asset.uri, kind === "cnic" ? "front" : "back"))) {
-      setError(t("signup.notAnId"));
-      return;
-    }
+    if (isId && !(await confirmIdPhoto(asset.uri, kind === "cnic" ? "front" : "back", t))) return;
     await uploadAsset(kind, asset, setUrl);
   }
 
