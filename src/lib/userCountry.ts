@@ -9,13 +9,16 @@ import { countryOfPhone } from "@/lib/phone";
 // The city found is saved, so every screen (and the website) agrees.
 
 export async function cityForAccount(
-  u: { city: string | null; phone: string | null; providerProfile?: { baseLat: number | null; baseLng: number | null } | null },
+  u: { city: string | null; phone: string | null; providerProfile?: { baseLat: number | null; baseLng: number | null; liveLat?: number | null; liveLng?: number | null } | null },
   opts: { markets?: MarketSnapshot[]; ipCountry?: string | null } = {},
 ): Promise<string | null> {
   const ms = opts.markets ?? (await getMarkets());
-  // 1. A pro's work location always wins (where he actually works).
-  const base = u.providerProfile?.baseLat != null && u.providerProfile?.baseLng != null ? nearestMarketCity(ms, { lat: u.providerProfile.baseLat, lng: u.providerProfile.baseLng }) : null;
+  // 1. A pro's work location always wins (where he actually works); without one, where his phone last was (GPS).
+  const p = u.providerProfile;
+  const base = p?.baseLat != null && p?.baseLng != null ? nearestMarketCity(ms, { lat: p.baseLat, lng: p.baseLng }) : null;
   if (base) return base.city;
+  const live = p?.liveLat != null && p?.liveLng != null ? nearestMarketCity(ms, { lat: p.liveLat, lng: p.liveLng }) : null;
+  if (live) return live.city;
   const cityMarket = u.city ? marketForCity(ms, u.city) : null;
   // 2. Where the phone is being used (internet location): a Pakistani number used in Saudi Arabia is a Saudi user.
   const ip = (opts.ipCountry ?? "").toUpperCase();
@@ -30,7 +33,7 @@ export async function cityForAccount(
 
 /** Fixes and saves the city of one account when it is missing or in another country than the account's phone. */
 export async function ensureAccountCity(userId: string, ipCountry?: string | null): Promise<string | null> {
-  const u = await prisma.user.findUnique({ where: { id: userId }, select: { city: true, phone: true, providerProfile: { select: { baseLat: true, baseLng: true } } } });
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { city: true, phone: true, providerProfile: { select: { baseLat: true, baseLng: true, liveLat: true, liveLng: true } } } });
   if (!u) return null;
   const city = await cityForAccount(u, { ipCountry });
   if (city && city !== u.city) await prisma.user.update({ where: { id: userId }, data: { city } });

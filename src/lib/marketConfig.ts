@@ -4,6 +4,7 @@ import type { Trade, MarketStatus, Currency } from "@prisma/client";
 import { parsePolygons, pointInPolygons, type Ring } from "@/lib/geofence";
 import { cityCenter } from "@/lib/cityCenters";
 import { haversineKm } from "@/lib/geo";
+import { profileFor } from "@/lib/countryProfile";
 
 // Market configuration (handoff §11.6). The whole table is tiny, so it is
 // read as one cached snapshot (60s, busted by the admin editor).
@@ -130,12 +131,21 @@ export function placeJob(markets: MarketSnapshot[], city: string, point: GeoPoin
   return { city, lat: point.lat, lng: point.lng };
 }
 
-/** First enabled market of a country (used before a city is known, e.g. on first launch). */
+/**
+ * The market of a country when only the country is known (first launch, signup without GPS). The zone of the country's main
+ * city comes first (Karachi for Pakistan, Jeddah for Saudi Arabia), never simply the zone listed first: that made Karachi
+ * pros "Lahore" pros, who then got no Karachi job alerts.
+ */
 export function marketForCountry(markets: MarketSnapshot[], countryCode: string | null | undefined): MarketSnapshot | null {
   if (!countryCode) return null;
   const cc = countryCode.toUpperCase();
   const inCountry = markets.filter((m) => m.countryCode === cc);
-  return inCountry.find((m) => acceptsJobs(m)) ?? inCountry[0] ?? null;
+  const rank = (m: MarketSnapshot) => {
+    const i = profileFor(cc).cities.findIndex((c) => m.cities.some((x) => norm(x) === norm(c)));
+    return i < 0 ? 99 : i;
+  };
+  const ordered = [...inCountry].sort((a, b) => rank(a) - rank(b));
+  return ordered.find((m) => acceptsJobs(m)) ?? ordered[0] ?? null;
 }
 
 /** The user's market: by their city, or (if they have none yet) by the IP country of the request. */
